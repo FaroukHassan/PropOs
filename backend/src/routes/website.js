@@ -33,7 +33,7 @@ async function roomsNow(org) {
     orderBy: [{ monthlyRate: 'asc' }],
   });
   return spaces.map(s => ({
-    id: s.id, code: s.code, kind: s.kind, price: s.monthlyRate, deposit: s.deposit, capacity: s.capacity,
+    id: s.id, code: s.code, kind: s.kind, price: s.monthlyRate, coupleRate: s.coupleRate || null, deposit: s.deposit, capacity: s.capacity,
     availableFrom: s.availableFrom && s.availableFrom > new Date() ? s.availableFrom.toISOString().slice(0, 10) : null,
     amenities: s.amenities || s.unit.amenities || null,
     apartment: s.unit.number, occupancy: s.unit.occupancy,

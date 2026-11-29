@@ -72,7 +72,7 @@ export default function LeasingAvailability({ onNewDeal }) {
   const copyList = async () => {
     const lines = [`🏠 *Sakanly — ${t('available for {0}', [stayText(months)])}* (${t('move-in')} ${date(moveIn)})`, ''];
     for (const i of rows) {
-      lines.push(`• ${i.building.name}${i.building.area ? `, ${i.building.area}` : ''} — ${nameOf(i)} · ${t(KIND_LABEL[i.kind])}${i.price ? ` · ${money(i.price)}/${t('month')}` : ''}${i.unit.occupancy && i.code ? ` · ${L.occupancy[i.unit.occupancy]}` : ''} · ${availText(i, moveIn)}`);
+      lines.push(`• ${i.building.name}${i.building.area ? `, ${i.building.area}` : ''} — ${nameOf(i)} · ${t(KIND_LABEL[i.kind])}${i.price ? ` · ${money(i.price)}/${t('month')}` : ''}${i.coupleRate ? ` (${t('couples')} ${money(i.coupleRate)})` : ''}${i.unit.occupancy && i.code ? ` · ${L.occupancy[i.unit.occupancy]}` : ''} · ${availText(i, moveIn)}`);
     }
     lines.push('', '📞 +971 56 591 3200');
     try { await navigator.clipboard.writeText(lines.join('\n')); toast(t('List copied, paste it into WhatsApp')); } catch { toast(lines.join('\n')); }
@@ -240,7 +240,7 @@ function Row({ i, data, moveIn, months, onNewDeal }) {
         <div className="seg-now" style={{ insetInlineStart: `${nowPos}%` }} />
       </div>
       <div className="ai-side">
-        <div className="ai-price">{i.price ? <>{money(i.price)}<small>/{t('mo')}</small></> : i.nightly ? <>{money(i.nightly)}<small>/{t('night')}</small></> : <span className="muted small">{t('Ask')}</span>}</div>
+        <div className="ai-price">{i.price ? <>{money(i.price)}<small>/{t('mo')}</small></> : i.nightly ? <>{money(i.nightly)}<small>/{t('night')}</small></> : <span className="muted small">{t('Ask')}</span>}{i.coupleRate ? <div className="small muted">{t('Couples')} {money(i.coupleRate)}</div> : null}</div>
         <div className={`ai-avail ${status}`}>{status === 'ok' ? `✓ ${t('Free for the stay')}` : availText(i, moveIn)}</div>
         {i.price && status === 'ok' ? <div className="tiny muted">{t('{0} for {1}', [money(i.price * months), stayText(months)])}</div> : null}
         {onNewDeal && status !== 'busy' && (

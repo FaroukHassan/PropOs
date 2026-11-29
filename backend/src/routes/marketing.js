@@ -15,7 +15,7 @@ router.get('/library', ah(async (req, res) => {
     where: { orgId: req.user.orgId, active: true, ...unitWhere(req.query) },
     include: {
       building: { select: { id: true, name: true, area: true } },
-      spaces: { select: { id: true, code: true, kind: true, status: true, monthlyRate: true, deposit: true, availableFrom: true, amenities: true } },
+      spaces: { select: { id: true, code: true, kind: true, status: true, monthlyRate: true, coupleRate: true, deposit: true, availableFrom: true, amenities: true } },
       photos: { select: MEDIA, orderBy: [{ cover: 'desc' }, { sort: 'asc' }, { createdAt: 'asc' }] },
     },
     orderBy: [{ building: { name: 'asc' } }, { number: 'asc' }],

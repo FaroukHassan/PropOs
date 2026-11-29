@@ -204,7 +204,7 @@ router.get('/availability', ah(async (req, res) => {
         else if (s.status === 'RESERVED' && !hasLease) busy.push({ start: now, end: s.availableFrom && s.availableFrom > now ? s.availableFrom : addMonths(now, 1), kind: 'reserved' });
         else if (s.status === 'OCCUPIED' && !hasLease) busy.push({ start: now, end: s.availableFrom && s.availableFrom > now ? s.availableFrom : null, kind: 'lease' });
         else if (s.availableFrom && s.availableFrom > now) busy.push({ start: now, end: s.availableFrom, kind: 'preparing' });
-        push(u, s, busy, { kind: s.kind === 'BED' ? 'BED' : s.kind === 'STUDIO' ? 'STUDIO' : 'ROOM', price: s.monthlyRate, deposit: s.deposit, priceUnit: 'month' });
+        push(u, s, busy, { kind: s.kind === 'BED' ? 'BED' : s.kind === 'STUDIO' ? 'STUDIO' : 'ROOM', price: s.monthlyRate, coupleRate: s.coupleRate || null, deposit: s.deposit, priceUnit: 'month' });
       }
     } else {
       const busy = [...u.leases.filter(l => !l.spaceId).map(leaseSpan), ...u.bookings.filter(b => !b.spaceId).map(bookSpan)];

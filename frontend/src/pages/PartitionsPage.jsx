@@ -22,7 +22,7 @@ function availabilityText(buildings) {
     for (const { u, free } of units) {
       for (const s of free) {
         const when = !s.availableFrom || isoDay(s.availableFrom) <= today() ? 'Ready to move' : `From ${date(s.availableFrom)}`;
-        lines.push(`• Flat ${u.number} · ${roomName(s.code)} — AED ${s.monthlyRate.toLocaleString()} · ${L.occupancy[u.occupancy]}${s.amenities ? ` · ${s.amenities}` : ''} · ${when}`);
+        lines.push(`• Flat ${u.number} · ${roomName(s.code)} — AED ${s.monthlyRate.toLocaleString()}${s.coupleRate ? ` (${t('couples')} AED ${s.coupleRate.toLocaleString()})` : ''} · ${L.occupancy[u.occupancy]}${s.amenities ? ` · ${s.amenities}` : ''} · ${when}`);
       }
     }
     lines.push('');
@@ -212,6 +212,7 @@ function SpaceDrawer({ space, unit, building, onClose, onAction, canWrite }) {
       <div className="row" style={{ marginBottom: 16 }}><Badge value={space.status} map={L.spaceStatus} /></div>
       <dl className="kv">
         <dt>{t("Listed rent")}</dt><dd className="bold">{money(space.monthlyRate)} {t("/ month")}</dd>
+        <dt>{t("Couples")}</dt><dd>{space.coupleRate ? <><b>{money(space.coupleRate)}</b> {t("/ month")}</> : <span className="muted">{t("Not accepted")}</span>}</dd>
         <dt>{t("Deposit")}</dt><dd>{money(space.deposit)}</dd>
         <dt>{t("Persons")}</dt><dd>{space.capacity}</dd>
         {space.amenities && <><dt>{t("Features")}</dt><dd>{space.amenities}</dd></>}

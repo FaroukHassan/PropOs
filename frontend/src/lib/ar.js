@@ -1,5 +1,10 @@
 // frontend/src/lib/ar.js — Arabic text for every English string on screen (see i18n.js)
 export default {
+  "Couples rent (AED)": "إيجار الزوجين (درهم)",
+  "Usually single + 200. Filled in for you on a new room; clear it if couples aren't allowed": "غالباً سعر الفرد + 200. يُملأ تلقائياً للغرفة الجديدة، امسحه لو الغرفة لا تقبل زوجين",
+  "Couples": "زوجين",
+  "couples": "زوجين",
+  "Not accepted": "غير مقبول",
   'Rent changes': 'تغييرات الإيجار',
   'Edit tenancy': 'تعديل الإيجار',
   'Edit tenancy — {0}': 'تعديل الإيجار — {0}',

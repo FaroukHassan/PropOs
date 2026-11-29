@@ -580,6 +580,26 @@ test('website: public rooms and homes without tenant data, enquiries become lead
   assert.equal((await call('POST', '/api/public/site/leads', { name: 'Bot', phone: '000000000', website: 'spam' }, null)).status, 200, 'honeypot is ignored quietly');
 });
 
+test('rooms have a couples price: single + 200 by default, editable, shown on the website and used by Sukna', async () => {
+  const unit = (await call('GET', '/api/units')).body.find(u => u.mode === 'PARTITIONS' && u.occupancy !== 'LADIES' && u.occupancy !== 'MEN');
+  const made = await call('POST', '/api/spaces', { unitId: unit.id, code: 'PC1', kind: 'PARTITION', monthlyRate: 1500, status: 'AVAILABLE' });
+  assert.equal(made.status, 201);
+  assert.equal(made.body.coupleRate, 1700, 'single + 200 by default');
+  const set = await call('PATCH', `/api/spaces/${made.body.id}`, { coupleRate: 1850 });
+  assert.equal(set.body.coupleRate, 1850);
+  const bed = await call('POST', '/api/spaces', { unitId: unit.id, code: 'BC1', kind: 'BED', monthlyRate: 900, status: 'AVAILABLE' });
+  assert.equal(bed.body.coupleRate, null, 'bed spaces never take couples');
+  const off = await call('PATCH', `/api/spaces/${bed.body.id}`, { coupleRate: '' });
+  assert.equal(off.body.coupleRate, null);
+  await call('PATCH', `/api/units/${unit.id}`, { onWebsite: true, active: true });
+  const site = (await call('GET', '/api/public/site/rooms', null, null)).body.find(r => r.id === made.body.id);
+  assert.equal(site.coupleRate, 1850);
+  const sukna = await call('POST', '/api/public/site/saka', { q: 'room for a couple under 1900', lang: 'en' }, null);
+  assert.ok(sukna.body.results.some(r => r.id === made.body.id));
+  assert.ok(!sukna.body.results.some(r => r.id === bed.body.id));
+  await call('DELETE', `/api/spaces/${made.body.id}`); await call('DELETE', `/api/spaces/${bed.body.id}`);
+});
+
 test('sukna (saka): plain-words search finds live rooms, in English and Arabic, never tenant data', async () => {
   const all = await call('POST', '/api/public/site/saka', { q: '', lang: 'en' }, null);
   assert.equal(all.status, 200);

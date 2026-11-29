@@ -49,7 +49,7 @@ export default function MarketingPage() {
   const copyRoom = async (u, s, media) => {
     const lines = [
       `${t('Flat')} ${u.number}${s ? ` · ${s.code}` : ''} — ${u.building.name}${u.building.area ? `, ${u.building.area}` : ''}`,
-      s ? `${money(s.monthlyRate)} / ${t('month')} · ${L.occupancy[u.occupancy] || ''}${s.availableFrom ? ` · ${t('Available from')} ${date(s.availableFrom)}` : ''}` : '',
+      s ? `${money(s.monthlyRate)} / ${t('month')}${s.coupleRate ? ` · ${t('couples')} ${money(s.coupleRate)}` : ''} · ${L.occupancy[u.occupancy] || ''}${s.availableFrom ? ` · ${t('Available from')} ${date(s.availableFrom)}` : ''}` : '',
       media.length ? `${t('Photos & videos')}:` : '',
       ...media.map(m => m.url || publicUrl(m.id)),
     ].filter(Boolean).join('\n');

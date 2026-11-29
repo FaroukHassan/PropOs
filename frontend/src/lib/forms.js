@@ -50,6 +50,7 @@ export const spaceFields = [
   { name: 'code', label: t("Code"), required: true, placeholder: t("P9, Bed 1, S3") },
   { name: 'kind', label: t("Type"), type: 'select', required: true, options: options(L.spaceKind), default: 'PARTITION' },
   { name: 'monthlyRate', label: t("Monthly rent (AED)"), type: 'number', required: true },
+  { name: 'coupleRate', label: t("Couples rent (AED)"), type: 'number', hint: t("Usually single + 200. Filled in for you on a new room; clear it if couples aren't allowed") },
   { name: 'deposit', label: t("Deposit (AED)"), type: 'number', default: 400 },
   { name: 'capacity', label: t("Persons"), type: 'number', default: 1 },
   { name: 'status', label: t("Status"), type: 'select', required: true, options: options(L.spaceStatus).filter(o => o.value !== 'OCCUPIED'), default: 'AVAILABLE', hint: t("Becomes \"Occupied\" automatically when you add a tenant") },

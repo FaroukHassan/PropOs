@@ -123,12 +123,19 @@ crudRouter({
   model: 'space',
   spec: {
     unitId: { type: 'id', required: true }, code: { type: 'string', required: true },
-    kind: 'enum', monthlyRate: { type: 'number', required: true }, deposit: 'number',
+    kind: 'enum', monthlyRate: { type: 'number', required: true }, coupleRate: 'number', deposit: 'number',
     capacity: 'int', amenities: 'string', status: 'enum', availableFrom: 'date', notes: 'string',
   },
   include: { unit: { include: { building: true } }, leases: { include: { tenant: true }, orderBy: { startDate: 'desc' } } },
   filters: ['unitId', 'status', 'kind'],
   orderBy: { code: 'asc' },
+  // a new room gets a couples price of single + 200 unless one is given, or it can't take couples
+  beforeSave: async (data, req, existing) => {
+    if (existing || data.coupleRate != null || !data.monthlyRate || data.kind === 'BED') return data;
+    const unit = await prisma.unit.findFirst({ where: { id: data.unitId, orgId: req.user.orgId }, select: { occupancy: true } });
+    if (unit && ['LADIES', 'MEN'].includes(unit.occupancy)) return data;
+    return { ...data, coupleRate: data.monthlyRate + 200 };
+  },
 });
 
 module.exports = { buildings, landlords, units: unitsRouter, spaces: spacesRouter };

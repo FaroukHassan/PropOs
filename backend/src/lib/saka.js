@@ -115,7 +115,7 @@ function matches(l, f, { relax = [] } = {}) {
     const want = f.types.filter(x => x !== 'flat' || f.types.length === 1);
     if (want.length && !want.some(x => kinds.includes(x))) return false;
   }
-  const price = l.price ?? l.monthlyRent ?? (l.nightlyRate ? l.nightlyRate : null);
+  const price = f.couple && l.coupleRate ? l.coupleRate : l.price ?? l.monthlyRent ?? (l.nightlyRate ? l.nightlyRate : null);
   const nightly = l.listing === 'home' && !l.monthlyRent;
   if (!relax.includes('budget') && price != null && !nightly) {
     if (f.max && price > f.max * 1.05) return false;
@@ -126,7 +126,7 @@ function matches(l, f, { relax = [] } = {}) {
     if (f.gender === 'LADIES' && l.occupancy !== 'LADIES') return false;
     if (f.gender === 'MEN' && l.occupancy === 'LADIES') return false;
   }
-  if (f.couple && !relax.includes('couple') && l.listing === 'room' && (l.capacity || 1) < 2) return false;
+  if (f.couple && !relax.includes('couple') && l.listing === 'room' && !l.coupleRate && (l.capacity || 1) < 2) return false;
   if (f.area && !relax.includes('area')) {
     const where = norm(`${l.building} ${l.area || ''}`);
     if (!where.includes(f.area) && !(f.area === 'barsha' && /tecom|barsha|تيكوم/.test(where))) return false;
@@ -224,7 +224,7 @@ async function withClaude(listings, q, lang, history, base) {
   if (!key) return null;
   const brief = listings.slice(0, 120).map(l => ({
     id: l.id, type: typeOf(l)[0], listing: l.listing, code: l.code, building: l.building, area: l.area, apartment: l.apartment,
-    price: l.price ?? l.monthlyRent ?? null, nightly: l.nightlyRate ?? null, who: l.occupancy, from: l.availableFrom, features: l.amenities, bedrooms: l.bedrooms,
+    price: l.price ?? l.monthlyRent ?? null, couplesPrice: l.coupleRate ?? null, nightly: l.nightlyRate ?? null, who: l.occupancy, from: l.availableFrom, features: l.amenities, bedrooms: l.bedrooms,
   }));
   const system = `You are ${NAME.en} (${NAME.ar} in Arabic), the friendly search assistant on sakanly.com for Sakanly Stay (Dubai): shared rooms and partitions, master rooms, bed spaces, studios, apartments and holiday homes.
 Answer in ${lang === 'ar' ? 'simple, friendly Modern Standard Arabic' : 'English'}, warm and short (2–3 sentences, one emoji at most). Only recommend listings from the JSON below; never invent prices, places or availability.

@@ -130,6 +130,7 @@ model Space {
   code          String      // "P9", "Bed 1", "S3"
   kind          SpaceKind   @default(PARTITION)
   monthlyRate   Float
+  coupleRate    Float?      // monthly rent for a couple; empty = couples not accepted
   deposit       Float       @default(0)
   capacity      Int         @default(1)
   amenities     String?
