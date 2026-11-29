@@ -204,6 +204,8 @@ function reply(f, results, relaxed, lang, total) {
 
 function search(listings, q, lang = 'en', limit = 9) {
   const f = parse(q);
+  // a listing with no price yet is not ready to show
+  listings = listings.filter(l => (l.price || 0) > 0 || (l.monthlyRent || 0) > 0 || (l.nightlyRate || 0) > 0);
   let relaxed = [];
   let list = listings.filter(l => matches(l, f));
   for (const step of [['when'], ['budget'], ['area'], ['when', 'budget'], ['budget', 'area'], ['gender', 'budget'], ['type']]) {
