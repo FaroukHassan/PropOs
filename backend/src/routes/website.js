@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const prisma = require('../db');
 const { ah, HttpError } = require('../middleware/errorHandler');
+const saka = require('../lib/saka');
 
 const router = express.Router();
 router.use(cors()); // the public website may call these from any origin
@@ -23,16 +24,15 @@ const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z
 const cacheFor = (res, seconds) => res.setHeader('Cache-Control', `public, max-age=${seconds}`);
 
 // Shared-living rooms and beds free now (or soon), with their real prices
-router.get('/rooms', ah(async (req, res) => {
+async function roomsNow(org) {
   const spaces = await prisma.space.findMany({
-    where: { orgId: await orgId(), status: 'AVAILABLE', unit: { is: { active: true, onWebsite: true, mode: 'PARTITIONS' } } },
+    where: { orgId: org, status: 'AVAILABLE', unit: { is: { active: true, onWebsite: true, mode: 'PARTITIONS' } } },
     include: {
       unit: { include: { building: true, photos: { where: { kind: 'PHOTO' }, select: { id: true, spaceId: true, cover: true, kind: true }, orderBy: [{ cover: 'desc' }, { sort: 'asc' }] } } },
     },
     orderBy: [{ monthlyRate: 'asc' }],
   });
-  cacheFor(res, 120);
-  res.json(spaces.map(s => ({
+  return spaces.map(s => ({
     id: s.id, code: s.code, kind: s.kind, price: s.monthlyRate, deposit: s.deposit, capacity: s.capacity,
     availableFrom: s.availableFrom && s.availableFrom > new Date() ? s.availableFrom.toISOString().slice(0, 10) : null,
     amenities: s.amenities || s.unit.amenities || null,
@@ -40,23 +40,73 @@ router.get('/rooms', ah(async (req, res) => {
     building: s.unit.building.name, buildingSlug: slug(s.unit.building.name), area: s.unit.building.area || null,
     // this room's own photos first, then the apartment's shared photos
     photos: [...s.unit.photos.filter(p => p.spaceId === s.id), ...s.unit.photos.filter(p => !p.spaceId)].slice(0, 12).map(p => p.id),
-  })));
+  }));
+}
+router.get('/rooms', ah(async (req, res) => {
+  cacheFor(res, 120);
+  res.json(await roomsNow(await orgId()));
 }));
 
 // Holiday homes listed on the website
-router.get('/homes', ah(async (req, res) => {
+async function homesNow(org) {
   const units = await prisma.unit.findMany({
-    where: { orgId: await orgId(), active: true, onWebsite: true, mode: 'HOLIDAY' },
+    where: { orgId: org, active: true, onWebsite: true, mode: 'HOLIDAY' },
     include: { building: true, photos: { where: { kind: 'PHOTO' }, select: { id: true }, orderBy: [{ cover: 'desc' }, { sort: 'asc' }], take: 20 } },
     orderBy: [{ nightlyRate: 'asc' }],
   });
-  cacheFor(res, 300);
-  res.json(units.map(u => ({
+  return units.map(u => ({
     id: u.id, building: u.building.name, buildingSlug: slug(u.building.name), area: u.building.area || null,
     bedrooms: u.bedrooms, bathrooms: u.bathrooms, nightlyRate: u.nightlyRate, monthlyRent: u.monthlyRent,
     amenities: u.amenities || null, airbnbUrl: u.airbnbUrl || null, bookingUrl: u.bookingUrl || null,
     photos: u.photos.map(p => p.id),
-  })));
+  }));
+}
+router.get('/homes', ah(async (req, res) => {
+  cacheFor(res, 300);
+  res.json(await homesNow(await orgId()));
+}));
+
+// Whole apartments for monthly or yearly rent with nobody in them
+async function flatsNow(org) {
+  const units = await prisma.unit.findMany({
+    where: { orgId: org, active: true, onWebsite: true, mode: 'LONG_TERM', leases: { none: { status: { in: ['ACTIVE', 'NOTICE'] } } } },
+    include: { building: true, photos: { where: { kind: 'PHOTO' }, select: { id: true }, orderBy: [{ cover: 'desc' }, { sort: 'asc' }], take: 20 } },
+  });
+  return units.map(u => ({
+    id: u.id, building: u.building.name, buildingSlug: slug(u.building.name), area: u.building.area || null, apartment: u.number,
+    bedrooms: u.bedrooms, bathrooms: u.bathrooms, monthlyRent: u.monthlyRent, amenities: u.amenities || null, occupancy: null,
+    photos: u.photos.map(p => p.id),
+  }));
+}
+
+// ── Sukna (سكنة): search in plain words ──
+const askHits = new Map();
+function tooManyAsks(ip) {
+  const now = Date.now();
+  const list = (askHits.get(ip) || []).filter(t => now - t < 3600e3);
+  list.push(now);
+  askHits.set(ip, list);
+  if (askHits.size > 5000) askHits.clear();
+  return list.length > 60;
+}
+router.post('/saka', ah(async (req, res) => {
+  const q = String(req.body?.q || '').trim().slice(0, 400);
+  const lang = req.body?.lang === 'ar' ? 'ar' : 'en';
+  if (tooManyAsks(req.ip)) throw new HttpError(429, lang === 'ar' ? 'أسئلة كثيرة في وقت قصير، حاول بعد قليل أو راسلنا على واتساب' : 'Too many questions in a short time — try again soon or WhatsApp us');
+  const org = await orgId();
+  const [rooms, homes, flats] = await Promise.all([roomsNow(org), homesNow(org), flatsNow(org)]);
+  const listings = [
+    ...rooms.map(r => ({ ...r, listing: 'room' })),
+    ...flats.map(f => ({ ...f, listing: 'flat' })),
+    ...homes.map(h => ({ ...h, listing: 'home' })),
+  ];
+  const base = saka.search(listings, q, lang);
+  const history = Array.isArray(req.body?.history) ? req.body.history : [];
+  const out = (q && (await saka.withClaude(listings, q, lang, history, base))) || base;
+  res.json({
+    reply: out.reply, filters: out.filters, relaxed: out.relaxed, more: out.more, ai: !!out.ai,
+    results: out.results.map(l => ({ ...l, type: saka.typeOf(l)[0] })),
+  });
 }));
 
 // ── Enquiries → Leasing (status Lead, source Website) ──

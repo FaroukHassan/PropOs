@@ -580,6 +580,26 @@ test('website: public rooms and homes without tenant data, enquiries become lead
   assert.equal((await call('POST', '/api/public/site/leads', { name: 'Bot', phone: '000000000', website: 'spam' }, null)).status, 200, 'honeypot is ignored quietly');
 });
 
+test('sukna (saka): plain-words search finds live rooms, in English and Arabic, never tenant data', async () => {
+  const all = await call('POST', '/api/public/site/saka', { q: '', lang: 'en' }, null);
+  assert.equal(all.status, 200);
+  assert.match(all.body.reply, /Sukna/);
+  assert.ok(all.body.results.length > 0);
+  const cheapest = Math.min(...all.body.results.filter(r => r.price).map(r => r.price));
+  const en = await call('POST', '/api/public/site/saka', { q: `partition under ${cheapest + 10}`, lang: 'en' }, null);
+  assert.equal(en.status, 200);
+  assert.deepEqual(en.body.filters.types, ['partition']);
+  assert.equal(en.body.filters.max, cheapest + 10);
+  assert.ok(en.body.results.length > 0 && en.body.results.every(r => r.price <= (cheapest + 10) * 1.05));
+  assert.ok(en.body.results.every(r => !('tenant' in r) && !('leases' in r)));
+  const ar = await call('POST', '/api/public/site/saka', { q: 'عايز غرفة في حدود ٥٠ درهم', lang: 'ar' }, null);
+  assert.equal(ar.body.filters.max, undefined, 'tiny numbers are not a budget');
+  const low = await call('POST', '/api/public/site/saka', { q: 'بارتيشن بـ 400 درهم', lang: 'ar' }, null);
+  assert.equal(low.body.filters.max, 400);
+  assert.ok(low.body.relaxed.includes('budget') || low.body.results.length === 0, 'stretches the budget when nothing fits');
+  assert.match(low.body.reply, /[\u0600-\u06FF]/, 'replies in Arabic');
+});
+
 test('photos: upload to an apartment or a room, cover, public file, shown on the website', async () => {
   const board = (await call('GET', '/api/spaces/board')).body;
   const unit = board.buildings[0].units[0];
