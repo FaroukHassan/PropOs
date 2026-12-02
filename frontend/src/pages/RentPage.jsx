@@ -28,7 +28,7 @@ export default function RentPage() {
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return all.filter(r =>
-      (show === 'all' || (show === 'unpaid' ? r.status !== 'PAID' : r.status === show))
+      (show === 'all' || (show === 'unpaid' ? r.status !== 'PAID' : show === 'collected' ? r.collected > 0 : r.status === show))
       && (!needle || [r.tenant, r.phone, r.space, r.unit].some(x => String(x || '').toLowerCase().includes(needle))));
   }, [all, show, q]);
 
@@ -53,7 +53,7 @@ export default function RentPage() {
         <PeriodPicker />
       </div>
       <div className="toolbar">
-        <Tabs value={show} onChange={setShow} items={[['unpaid', t("Not fully paid")], ['OVERDUE', t("Overdue{0}", [overdue.length ? ` (${overdue.length})` : ''])], ['PAID', t("Paid")], ['all', t("Everyone")]]} />
+        <Tabs value={show} onChange={setShow} items={[['unpaid', t("Not fully paid")], ['OVERDUE', t("Overdue{0}", [overdue.length ? ` (${overdue.length})` : ''])], ['collected', t("Paid (any amount)")], ['PAID', t("Fully paid")], ['all', t("Everyone")]]} />
         <input className="input input-sm" placeholder={t("Search tenant, phone, room")} value={q} onChange={e => setQ(e.target.value)} style={{ width: 220 }} />
         <div className="grow" />
         <button className="btn" onClick={() => downloadCsv(`rent-collection-${fileTag}.csv`, rows.map(r => ({
@@ -68,7 +68,7 @@ export default function RentPage() {
       </div>
 
       {rows.length === 0 ? (q ? <Empty icon="🔍" title={t("No matches")}>{t("Nothing matches “")}{q}”.</Empty>
-        : <Empty icon="✓" title={show === 'unpaid' || show === 'OVERDUE' ? t("Nothing outstanding") : t("Nothing to show")}>{show === 'unpaid' || show === 'OVERDUE' ? t("All rent for {0} is collected.", [periodText]) : t("No rent {0} for {1}.", [show === 'PAID' ? 'fully paid' : 'due', periodText])}</Empty>) :
+        : <Empty icon="✓" title={show === 'unpaid' || show === 'OVERDUE' ? t("Nothing outstanding") : show === 'collected' ? t("Nobody has paid yet") : t("Nothing to show")}>{show === 'unpaid' || show === 'OVERDUE' ? t("All rent for {0} is collected.", [periodText]) : t("No rent {0} for {1}.", [show === 'PAID' ? 'fully paid' : 'due', periodText])}</Empty>) :
         Object.entries(groups).map(([g, list]) => (
           <div key={g} className="card card-flush" style={{ marginBottom: 14 }}>
             <div className="card-head"><div className="card-title">{g}</div><span className="small muted">{money(list.reduce((s, r) => s + r.balance, 0))} {t("outstanding")}</span></div>

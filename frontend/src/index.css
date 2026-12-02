@@ -613,3 +613,8 @@ button.stat { font: inherit; text-align: start; color: inherit; width: 100%; }
   .avail-stay { min-width: 0; width: 100%; }
   .avail-field .input { width: 100%; }
 }
+
+.stat-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.stat-link { border: 1px solid var(--line, #e3e6ee); background: transparent; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; color: var(--text-2, #4a5670); }
+.stat-link.ok:hover { border-color: #2e9e6b; color: #1f7a51; background: #eaf7f0; }
+.stat-link.due:hover { border-color: #c9a46a; color: #8a6a35; background: #f7f1e6; }

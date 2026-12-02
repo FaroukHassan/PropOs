@@ -33,7 +33,11 @@ export default function DashboardPage() {
 
       <div className="grid g4">
         <Stat accent label={t("Net profit · {0}", [period.label])} value={money(d.money.net)} sub={t("{0} in · {1} out{2}", [money(d.money.income), money(d.money.expenses), vsPrev])} />
-        <Stat label={t("Rent collected")} value={pct(d.rent.rate)} sub={t("{0} of {1}", [money(d.rent.collected), money(d.rent.due)])} progress={d.rent.rate} onClick={() => navigate('/rent', { state: { show: 'unpaid' } })} />
+        <Stat label={t("Rent collected")} value={pct(d.rent.rate)} progress={d.rent.rate}
+          sub={<span className="stat-links">
+            <button type="button" className="stat-link ok" onClick={() => navigate('/rent', { state: { show: 'collected' } })} title={t("Show only who paid")}>✓ {t("{0} collected", [money(d.rent.collected)])}</button>
+            <button type="button" className="stat-link due" onClick={() => navigate('/rent', { state: { show: 'unpaid' } })} title={t("Show only who still owes")}>{t("{0} left", [money(Math.max(0, d.rent.due - d.rent.collected))])}</button>
+          </span>} />
         <Stat label={t("Rooms occupied")} value={`${d.partitions.occupied} / ${d.partitions.total}`}
           sub={t("{0} available · {1} not ready", [d.partitions.available, d.partitions.notReady])} progress={d.partitions.occupancy} />
         <Stat label={t("Holiday homes")} value={pct(d.holiday.occupancy)}

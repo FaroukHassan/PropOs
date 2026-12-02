@@ -1,5 +1,10 @@
 // frontend/src/lib/ar.js — Arabic text for every English string on screen (see i18n.js)
 export default {
+  "Paid (any amount)": "دفعوا (أي مبلغ)",
+  "Nobody has paid yet": "لم يدفع أحد بعد",
+  "{0} left": "{0} متبقي",
+  "Show only who paid": "اعرض اللي دفعوا بس",
+  "Show only who still owes": "اعرض اللي لسه عليهم",
   "Couples rent (AED)": "إيجار الزوجين (درهم)",
   "Usually single + 200. Filled in for you on a new room; clear it if couples aren't allowed": "غالباً سعر الفرد + 200. يُملأ تلقائياً للغرفة الجديدة، امسحه لو الغرفة لا تقبل زوجين",
   "Couples": "زوجين",
