@@ -8,7 +8,7 @@ export const SECTION_LABEL = {
   ledger: 'Income & expenses', invoices: 'Invoices', cheques: 'Cheques', reports: 'Reports', maintenance: 'Maintenance', marketing: 'Marketing', import: 'Import from sheets',
 };
 const PATHS = {
-  '/dashboard': 'dashboard', '/partitions': 'partitions', '/units': 'apartments', '/bookings': 'bookings', '/leasing': 'leasing',
+  '/dashboard': 'dashboard', '/partitions': 'partitions', '/units': 'apartments', '/bookings': 'bookings', '/leasing': 'leasing', '/market': 'leasing',
   '/tenants': 'tenants', '/landlords': 'landlords', '/rent': 'rent', '/ledger': 'ledger', '/invoices': 'invoices', '/cheques': 'cheques',
   '/reports': 'reports', '/maintenance': 'maintenance', '/marketing': 'marketing', '/import': 'import',
 };

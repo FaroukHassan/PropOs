@@ -39,6 +39,8 @@ model Org {
   documents   TenantDocument[]
   invoices    Invoice[]
   photos      UnitPhoto[]
+  marketStats MarketStat[]
+  marketListings MarketListing[]
   createdAt   DateTime      @default(now())
 }
 
@@ -662,4 +664,77 @@ enum ContractType {
 enum MediaKind {
   PHOTO
   VIDEO
+}
+
+// ─── Dubai market (for Sukna) ────────────────────────────────────────────────
+enum MarketKind {
+  RENT          // Ejari tenancy contracts (annual amount)
+  SALE_READY    // sales of existing (ready) properties
+  SALE_OFFPLAN  // off-plan sales
+}
+
+// Prices worked out from Dubai Land Department open data, by area, property type and rooms
+model MarketStat {
+  id           String     @id @default(uuid())
+  orgId        String
+  org          Org        @relation(fields: [orgId], references: [id])
+  kind         MarketKind
+  area         String     // normalised key, e.g. "jumeirah village circle"
+  areaLabel    String     // as DLD writes it
+  propertyType String     // apartment, villa, townhouse, office, other
+  rooms        String     // studio, 1, 2, 3, 4+, any
+  count        Int
+  median       Float
+  p25          Float
+  p75          Float
+  medianSqm    Float?     // price per sq.m, sales only
+  fromDate     DateTime
+  toDate       DateTime
+  source       String     // file name the figures came from
+  importedAt   DateTime   @default(now())
+
+  @@unique([orgId, kind, area, propertyType, rooms])
+  @@index([orgId, kind, area])
+}
+
+enum MarketPurpose {
+  RENT
+  SALE
+}
+
+// Properties Sakanly can offer beyond its own rooms: sourced from landlords, developers or partner agencies
+model MarketListing {
+  id           String        @id @default(uuid())
+  orgId        String
+  org          Org           @relation(fields: [orgId], references: [id])
+  purpose      MarketPurpose @default(RENT)
+  offPlan      Boolean       @default(false)
+  type         String        // room, partition, bed, studio, apartment, villa, townhouse, penthouse, office
+  bedrooms     Int?          // 0 = studio
+  bathrooms    Int?
+  area         String        // community, e.g. JVC, Business Bay
+  building     String?       // building or project name
+  developer    String?
+  price        Float
+  pricePeriod  String        @default("YEAR") // YEAR, MONTH, NIGHT, TOTAL (sale)
+  cheques      Int?
+  sizeSqft     Float?
+  furnished    Boolean?
+  handover     String?       // off-plan: e.g. "Q4 2027"
+  paymentPlan  String?       // off-plan: e.g. "60/40"
+  title        String?
+  description  String?
+  photoUrls    Json?         // list of image links
+  availableFrom DateTime?
+  source       String?       // who supplied it: landlord, developer or partner agency (internal)
+  contactName  String?       // internal only, never shown on the website
+  contactPhone String?       // internal only
+  onWebsite    Boolean       @default(true)
+  active       Boolean       @default(true)
+  expiresAt    DateTime?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([orgId, active, purpose])
 }

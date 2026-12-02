@@ -739,3 +739,49 @@ test('tenancy rent change applies from a chosen month; earlier months keep the o
   assert.equal((await row(0)).due, old + 100);
   if (lastMonth) assert.equal((await row(-1)).due, old);
 });
+
+test('market: DLD rents and sales import into price figures, team listings feed Sukna without contact details', async () => {
+  const csvCall = async (name, text) => {
+    const res = await fetch(`${base}/api/market/import?name=${name}`, { method: 'POST', headers: { 'Content-Type': 'text/csv', Authorization: `Bearer ${token}` }, body: text });
+    return { status: res.status, body: await res.json() };
+  };
+  const rents = ['ejari_contract_number,registration_date,area_name_en,annual_amount,ejari_property_type_en,ejari_property_sub_type_en,property_usage_en,project_name_en'];
+  for (let i = 0; i < 30; i++) rents.push(`${i},2026-0${1 + (i % 9)}-15,Al Barsha South Fourth,${60000 + i * 1000},Flat,1bed room,Residential,Jumeirah Village Circle`);
+  const r = await csvCall('rents.csv', rents.join('\n'));
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.rowsUsed, 30);
+  const sales = ['Transaction Number,Transaction Date,Transaction Type,Registration type,Usage,Area,Property Type,Property Sub Type,Amount,Transaction Size (sq.m),Room(s)'];
+  for (let i = 0; i < 12; i++) sales.push(`t${i},2026-08-0${1 + (i % 9)},Sales,Off-Plan Properties,Residential,Business Bay,Unit,Flat,${1200000 + i * 10000},70,1 B/R`);
+  assert.equal((await csvCall('sales.csv', sales.join('\n'))).status, 201);
+  assert.equal((await csvCall('junk.csv', 'a,b\n1,2')).status, 422, 'an unknown file is refused');
+
+  const st = await call('GET', '/api/market/stats?q=JVC&kind=RENT');
+  assert.ok(st.body.rows.some(x => x.rooms === '1' && x.median > 60000));
+
+  const bad = await call('POST', '/api/market/listings', { purpose: 'RENT', type: 'apartment', area: 'JVC', price: 0 });
+  assert.equal(bad.status, 422);
+  const l = await call('POST', '/api/market/listings', {
+    purpose: 'SALE', offPlan: true, type: 'apartment', bedrooms: 1, area: 'Business Bay', building: 'Test Tower', developer: 'Test Dev',
+    price: 1350000, handover: 'Q4 2028', paymentPlan: '60/40', contactName: 'Secret Owner', contactPhone: '+971500000000',
+  });
+  assert.equal(l.status, 201, JSON.stringify(l.body));
+  assert.equal(l.body.pricePeriod, 'TOTAL');
+
+  const buy = await call('POST', '/api/public/site/saka', { q: 'buy off plan 1 bedroom in business bay up to 1.5m', lang: 'en' }, null);
+  assert.equal(buy.status, 200);
+  assert.ok(buy.body.results.some(x => x.building === 'Test Tower'), JSON.stringify(buy.body.reply));
+  assert.ok(!JSON.stringify(buy.body).includes('+971500000000') && !JSON.stringify(buy.body).includes('Secret Owner'), 'owner contact never leaves the CRM');
+  assert.equal(buy.body.guide.kind, 'SALE_OFFPLAN');
+  assert.ok(buy.body.offerRequest);
+
+  const rent = await call('POST', '/api/public/site/saka', { q: 'عايز شقة غرفة وصالة في جي في سي بحدود 80 الف في السنة', lang: 'ar' }, null);
+  assert.equal(rent.body.guide?.kind, 'RENT', JSON.stringify(rent.body.filters));
+  assert.ok(/دائرة الأراضي/.test(rent.body.reply));
+  assert.ok(!rent.body.results.some(x => x.building === 'Test Tower'), 'renters do not see homes for sale');
+
+  const lead = await call('POST', '/api/public/site/leads', { type: 'sukna', name: 'Buyer Test', phone: '+971501234567', details: { purpose: 'buy', area: 'Business Bay', budget: 1500000, request: 'off plan 1BR' } }, null);
+  assert.equal(lead.status, 201);
+  const deal = await prisma.leasingDeal.findFirst({ where: { clientName: 'Buyer Test' } });
+  assert.ok(/Sukna request/.test(deal.notes) && deal.contractType === 'YEARLY');
+  await call('DELETE', `/api/market/listings/${l.body.id}`);
+});

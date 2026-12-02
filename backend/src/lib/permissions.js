@@ -58,6 +58,7 @@ function required(method, path, query = {}, body = {}) {
   if (is(/^\/(contracts|tenant-documents)/)) return { need, any: ['tenants', 'partitions', 'apartments'] };
   if (is(/^\/spaces\/board/)) return { need, any: ['partitions'] };
   if (is(/^\/marketing/)) return { need, any: ['marketing'] };
+  if (is(/^\/market\//)) return { need, any: ['leasing', 'marketing'] };
   if (is(/^\/photos/)) return { need, any: ['partitions', 'apartments', 'marketing'] };
   if (read) return null; // shared lookups
   if (is(/^\/(spaces|photos)/)) return { need, any: ['partitions', 'apartments'] };

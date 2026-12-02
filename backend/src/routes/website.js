@@ -5,6 +5,7 @@ const cors = require('cors');
 const prisma = require('../db');
 const { ah, HttpError } = require('../middleware/errorHandler');
 const saka = require('../lib/saka');
+const marketLib = require('../lib/market');
 
 const router = express.Router();
 router.use(cors()); // the public website may call these from any origin
@@ -89,22 +90,49 @@ function tooManyAsks(ip) {
   if (askHits.size > 5000) askHits.clear();
   return list.length > 60;
 }
+// Homes the team lists for partners, landlords and developers (never the owner's contact details)
+async function marketNow(org) {
+  const now = new Date();
+  const rows = await prisma.marketListing.findMany({
+    where: { orgId: org, active: true, onWebsite: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+    orderBy: { updatedAt: 'desc' }, take: 400,
+  });
+  return rows.map(m => ({
+    id: `m-${m.id}`, listing: 'market', purpose: m.purpose, offPlan: m.offPlan, type: m.type, bedrooms: m.bedrooms, bathrooms: m.bathrooms,
+    area: m.area, building: m.building, developer: m.developer, price: m.price, pricePeriod: m.pricePeriod, cheques: m.cheques,
+    sizeSqft: m.sizeSqft, furnished: m.furnished, handover: m.handover, paymentPlan: m.paymentPlan, title: m.title,
+    description: m.description, photos: Array.isArray(m.photoUrls) ? m.photoUrls : [], availableFrom: m.availableFrom,
+    code: m.title || m.building || m.area,
+  }));
+}
+// DLD price figures, cached for a few minutes since they change monthly
+let statsCache = { at: 0, org: null, v: -1, rows: [] };
+async function statsNow(org) {
+  const v = marketLib.getVersion();
+  if (statsCache.org === org && statsCache.v === v && Date.now() - statsCache.at < 300e3) return statsCache.rows;
+  const rows = await prisma.marketStat.findMany({ where: { orgId: org } });
+  statsCache = { at: Date.now(), org, v, rows };
+  return rows;
+}
+
 router.post('/saka', ah(async (req, res) => {
   const q = String(req.body?.q || '').trim().slice(0, 400);
   const lang = req.body?.lang === 'ar' ? 'ar' : 'en';
   if (tooManyAsks(req.ip)) throw new HttpError(429, lang === 'ar' ? 'أسئلة كثيرة في وقت قصير، حاول بعد قليل أو راسلنا على واتساب' : 'Too many questions in a short time — try again soon or WhatsApp us');
   const org = await orgId();
-  const [rooms, homes, flats] = await Promise.all([roomsNow(org), homesNow(org), flatsNow(org)]);
+  const [rooms, homes, flats, market, stats] = await Promise.all([roomsNow(org), homesNow(org), flatsNow(org), marketNow(org), statsNow(org)]);
   const listings = [
     ...rooms.map(r => ({ ...r, listing: 'room' })),
     ...flats.map(f => ({ ...f, listing: 'flat' })),
     ...homes.map(h => ({ ...h, listing: 'home' })),
+    ...market,
   ];
-  const base = saka.search(listings, q, lang);
+  const base = saka.search(listings, q, lang, { stats });
   const history = Array.isArray(req.body?.history) ? req.body.history : [];
   const out = (q && (await saka.withClaude(listings, q, lang, history, base))) || base;
   res.json({
     reply: out.reply, filters: out.filters, relaxed: out.relaxed, more: out.more, ai: !!out.ai,
+    guide: out.guide || null, offerRequest: !!out.offerRequest,
     results: out.results.map(l => ({ ...l, type: saka.typeOf(l)[0] })),
   });
 }));
@@ -112,7 +140,7 @@ router.post('/saka', ah(async (req, res) => {
 // ── Enquiries → Leasing (status Lead, source Website) ──
 const TYPES = {
   rent: 'Rent a home', shared: 'Shared living', stay: 'Holiday stay', owner: 'Owner — rental estimate',
-  buy: 'Buy', contact: 'Contact form', careers: 'Careers',
+  buy: 'Buy', offplan: 'Buy off-plan', sukna: 'Sukna request — find it for me', contact: 'Contact form', careers: 'Careers',
 };
 const hits = new Map();
 function tooMany(ip) {
@@ -142,9 +170,9 @@ router.post('/leads', ah(async (req, res) => {
   const months = Number(d.months) || null;
   const data = {
     orgId: id, status: 'LEAD', source: 'Website', clientName: name, clientPhone: phone, clientEmail: clip(b.email, 120),
-    contractType: d.term === 'yearly' || type === 'owner' || type === 'buy' ? 'YEARLY' : 'SHORT_TERM',
+    contractType: d.term === 'yearly' || ['owner', 'buy', 'offplan'].includes(type) || (type === 'sukna' && (d.purpose === 'buy' || Number(d.budget) >= 20000)) ? 'YEARLY' : 'SHORT_TERM',
     property: clip(d.building || d.property || d.home, 120), area: clip(d.area, 80), unitType: clip(d.unitType || d.room, 60),
-    rent: Number(d.budget) || null, months: months && months > 0 && months < 13 ? months : null,
+    rent: Number(d.budget) && Number(d.budget) < 1e7 ? Number(d.budget) : null, months: months && months > 0 && months < 13 ? months : null,
     moveIn: d.moveIn && !Number.isNaN(new Date(d.moveIn).getTime()) ? new Date(d.moveIn) : null,
     followUpAt: new Date(), notes,
   };
