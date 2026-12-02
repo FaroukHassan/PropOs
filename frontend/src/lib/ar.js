@@ -1,5 +1,6 @@
 // frontend/src/lib/ar.js — Arabic text for every English string on screen (see i18n.js)
 export default {
+  "Part paid{0}": "مدفوع جزئياً{0}",
   "Paid (any amount)": "دفعوا (أي مبلغ)",
   "Nobody has paid yet": "لم يدفع أحد بعد",
   "{0} left": "{0} متبقي",

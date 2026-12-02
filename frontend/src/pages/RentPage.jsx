@@ -38,6 +38,7 @@ export default function RentPage() {
   for (const r of rows) (groups[`${r.building} · ${t('Flat')} ${r.unit}`] ||= []).push(r);
   const paidCount = all.filter(r => r.status === 'PAID').length;
   const overdue = all.filter(r => r.status === 'OVERDUE');
+  const partial = all.filter(r => r.status === 'PARTIAL');
   const periodText = period.label;
   const fileTag = `${period.month || `${period.from}_to_${period.to}`}${short ? `-${short.replace(/\s+/g, '-')}` : ''}`;
 
@@ -53,7 +54,7 @@ export default function RentPage() {
         <PeriodPicker />
       </div>
       <div className="toolbar">
-        <Tabs value={show} onChange={setShow} items={[['unpaid', t("Not fully paid")], ['OVERDUE', t("Overdue{0}", [overdue.length ? ` (${overdue.length})` : ''])], ['collected', t("Paid (any amount)")], ['PAID', t("Fully paid")], ['all', t("Everyone")]]} />
+        <Tabs value={show} onChange={setShow} items={[['unpaid', t("Not fully paid")], ['OVERDUE', t("Overdue{0}", [overdue.length ? ` (${overdue.length})` : ''])], ['PARTIAL', t("Part paid{0}", [partial.length ? ` (${partial.length})` : ''])], ['collected', t("Paid (any amount)")], ['PAID', t("Fully paid")], ['all', t("Everyone")]]} />
         <input className="input input-sm" placeholder={t("Search tenant, phone, room")} value={q} onChange={e => setQ(e.target.value)} style={{ width: 220 }} />
         <div className="grow" />
         <button className="btn" onClick={() => downloadCsv(`rent-collection-${fileTag}.csv`, rows.map(r => ({
