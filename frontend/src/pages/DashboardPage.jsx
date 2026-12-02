@@ -38,8 +38,8 @@ export default function DashboardPage() {
             <button type="button" className="stat-link ok" onClick={() => navigate('/rent', { state: { show: 'collected' } })} title={t("Show only who paid")}>✓ {t("{0} collected", [money(d.rent.collected)])}</button>
             <button type="button" className="stat-link due" onClick={() => navigate('/rent', { state: { show: 'unpaid' } })} title={t("Show only who still owes")}>{t("{0} left", [money(Math.max(0, d.rent.due - d.rent.collected))])}</button>
           </span>} />
-        <Stat label={t("Rooms occupied")} value={`${d.partitions.occupied} / ${d.partitions.total}`}
-          sub={t("{0} available · {1} not ready", [d.partitions.available, d.partitions.notReady])} progress={d.partitions.occupancy} />
+        <Stat label={t("Occupancy rate")} value={pct(d.partitions.occupancy)}
+          sub={t("{0} of {1} rooms · {2} available · {3} not ready", [d.partitions.occupied, d.partitions.total, d.partitions.available, d.partitions.notReady])} progress={d.partitions.occupancy} />
         <Stat label={t("Holiday homes")} value={pct(d.holiday.occupancy)}
           sub={d.holiday.units ? t("{0} nights · ADR {1}", [d.holiday.bookedNights, money(d.holiday.adr)]) : t("No holiday homes yet")} progress={d.holiday.occupancy} />
       </div>

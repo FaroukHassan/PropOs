@@ -1,5 +1,7 @@
 // frontend/src/lib/ar.js — Arabic text for every English string on screen (see i18n.js)
 export default {
+  "Occupancy rate": "نسبة الإشغال",
+  "{0} of {1} rooms · {2} available · {3} not ready": "{0} من {1} غرفة · {2} متاحة · {3} غير جاهزة",
   "Part paid{0}": "مدفوع جزئياً{0}",
   "Paid (any amount)": "دفعوا (أي مبلغ)",
   "Nobody has paid yet": "لم يدفع أحد بعد",

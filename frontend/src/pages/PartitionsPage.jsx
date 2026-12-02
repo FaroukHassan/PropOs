@@ -103,7 +103,7 @@ export default function PartitionsPage() {
                 <div key={u.id} className="board-unit">
                   <div className="board-unit-head">
                     <div><Link to={`/units/${u.id}`} className="apt" style={{ textDecoration: 'none' }}>{t("Flat")} {u.number}</Link> <Badge tone={u.occupancy === 'LADIES' ? 'violet' : ''}>{L.occupancy[u.occupancy]}</Badge></div>
-                    <div className="row" style={{ gap: 8 }}><PhotoCount photos={u.photos} onClick={() => setPhotosOf({ unit: u })} /><span className="small muted">{filter === 'ALL' ? `${occupied.length}/${u.spaces.length}` : ''}</span></div>
+                    <div className="row" style={{ gap: 8 }}><PhotoCount photos={u.photos} onClick={() => setPhotosOf({ unit: u })} /><span className="small muted">{filter === 'ALL' && u.spaces.length ? `${occupied.length}/${u.spaces.length} · ${Math.round((occupied.length / u.spaces.length) * 100)}%` : ''}</span></div>
                   </div>
                   <div className="spaces">
                     {u.spaces.map(s => (
