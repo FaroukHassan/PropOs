@@ -226,7 +226,7 @@ function describe(f, lang) {
   if (f.gender === 'LADIES') parts.push(ar ? 'للبنات' : 'for ladies');
   if (f.gender === 'MEN') parts.push(ar ? 'للشباب' : 'for men');
   if (f.couple) parts.push(ar ? 'لزوجين' : 'for a couple');
-  if (f.purpose === 'buy') parts.unshift(f.offPlan ? (ar ? 'للشراء على الخريطة (أوف بلان)' : 'to buy off-plan') : (ar ? 'للشراء' : 'to buy'));
+  if (f.purpose === 'buy') parts.unshift(f.offPlan ? (ar ? 'عقار للشراء على الخريطة (أوف بلان)' : 'a home to buy off-plan') : (ar ? 'عقار للشراء' : 'a home to buy'));
   if (f.area) parts.push((ar ? 'في ' : 'in ') + AREA_LABEL[f.area][ar ? 1 : 0]);
   else if (f.dldAreas.length) parts.push((ar ? 'في ' : 'in ') + market.areaLabel(f.dldAreas[0]));
   const per = f.purpose === 'buy' ? '' : f.period === 'year' ? (ar ? ' سنوياً' : ' a year') : '';
