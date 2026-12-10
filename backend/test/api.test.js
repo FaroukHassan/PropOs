@@ -785,3 +785,18 @@ test('market: DLD rents and sales import into price figures, team listings feed 
   assert.ok(/Sukna request/.test(deal.notes) && deal.contractType === 'YEARLY');
   await call('DELETE', `/api/market/listings/${l.body.id}`);
 });
+
+test('rent saved against a room without a tenancy is linked to the tenancy on that room', async () => {
+  const l = (await call('GET', '/api/leases')).body.find(x => x.status === 'ACTIVE' && x.rentPeriod === 'MONTHLY' && x.spaceId);
+  const now = new Date();
+  const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const t = await call('POST', '/api/transactions', { type: 'INCOME', category: 'RENT', amount: 123, date: now.toISOString().slice(0, 10), description: 'room only', method: 'CASH', spaceId: l.spaceId, periodMonth: month });
+  assert.equal(t.status, 201, JSON.stringify(t.body));
+  assert.equal(t.body.leaseId, l.id);
+  // an older entry without a tenancy gets linked when saved again
+  const raw = await prisma.transaction.update({ where: { id: t.body.id }, data: { leaseId: null } });
+  assert.equal(raw.leaseId, null);
+  const again = await call('PATCH', `/api/transactions/${t.body.id}`, { notes: 'saved again' });
+  assert.equal(again.body.leaseId, l.id);
+  await call('DELETE', `/api/transactions/${t.body.id}`);
+});

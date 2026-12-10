@@ -82,6 +82,22 @@ crudRouter({
       const booking = await prisma.booking.findUnique({ where: { id: data.bookingId } });
       data.unitId = booking.unitId;
     }
+    // Rent recorded against a room but no tenancy: link it to the tenancy on that room at the time,
+    // so it shows on the rent collection page (also fixes older entries when they are saved again)
+    const spaceId = data.spaceId || existing?.spaceId;
+    if (!leaseId && spaceId && ['RENT', 'DEPOSIT'].includes(category)) {
+      const when = new Date(data.date || existing?.date);
+      const period = data.periodMonth || existing?.periodMonth;
+      const at = period ? new Date(`${period}-15T00:00:00Z`) : when;
+      const lease = await prisma.lease.findFirst({
+        where: { orgId: req.user.orgId, spaceId, startDate: { lte: addDays(at, 31) }, OR: [{ endDate: null }, { endDate: { gte: at } }] },
+        orderBy: { startDate: 'desc' },
+      });
+      if (lease) {
+        data.leaseId = lease.id;
+        if (category === 'RENT' && !period) data.periodMonth = monthKey(when);
+      }
+    }
     // Rent against a lease defaults to the month it was paid in
     if (!existing && leaseId && category === 'RENT' && !data.periodMonth) data.periodMonth = monthKey(data.date);
     if (!existing) data.createdBy = req.user.id;
