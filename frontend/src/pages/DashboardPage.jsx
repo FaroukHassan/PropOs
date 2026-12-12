@@ -7,11 +7,14 @@ import { useApi, useSticky } from '../lib/hooks';
 import { money, pct, shortDate, monthKey, monthLabel, daysUntil, L, unitName, num } from '../lib/format';
 import { Stat, Spinner, ErrorBox, Badge } from '../components/ui';
 import { usePeriod, PeriodPicker } from '../lib/period';
+import TargetsCard from '../components/TargetsCard';
+import { useAuth } from '../lib/auth';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const period = usePeriod();
   const { scoped } = useScope();
+  const { can } = useAuth();
   const { data: d, loading, error, refetch } = useApi(scoped('/dashboard', period.params));
   if (error) return <ErrorBox error={error} retry={refetch} />;
   if (loading && !d) return <Spinner />;
@@ -43,6 +46,8 @@ export default function DashboardPage() {
         <Stat label={t("Holiday homes")} value={pct(d.holiday.occupancy)}
           sub={d.holiday.units ? t("{0} nights · ADR {1}", [d.holiday.bookedNights, money(d.holiday.adr)]) : t("No holiday homes yet")} progress={d.holiday.occupancy} />
       </div>
+
+      {(can.view('leasing') || can.view('dashboard')) && <TargetsCard month={period.month || period.to.slice(0, 7)} />}
 
       <div className="grid g-2-1">
         <div className="card">

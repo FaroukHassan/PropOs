@@ -40,6 +40,7 @@ function required(method, path, query = {}, body = {}) {
   if (is(/^\/reports\/owner-statement/)) return { need, any: ['landlords'] };
   if (is(/^\/reports\//)) return { need, any: ['reports'] };
   if (is(/^\/leasing/)) return { need, any: ['leasing'] };
+  if (is(/^\/targets/)) return { need, any: read ? ['dashboard', 'leasing'] : ['leasing'] };
   if (is(/^\/import/)) return { need: 'edit', any: ['import'] };
   if (is(/^\/bookings/)) return { need, any: ['bookings', 'dashboard'] };
   if (is(/^\/maintenance/)) return { need, any: ['maintenance'] };
