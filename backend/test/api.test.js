@@ -816,6 +816,9 @@ test('targets: a month of agent targets shows signed fees against each target', 
   assert.ok(r.targets[0].achieved >= 3000, '"Gamal" on a deal counts for "Ahmed Gamal"');
   assert.equal(r.team.target, 50000);
   assert.equal((await call('PUT', '/api/targets', { month, targets: [{ agent: 'X', amount: 1 }, { agent: 'x', amount: 2 }] })).status, 422);
-  assert.equal((await call('GET', `/api/targets?month=${month}`, null, viewerToken)).status, 200);
-  assert.equal((await call('PUT', '/api/targets', { month, targets: [] }, viewerToken)).status, 403);
+  const email = `tview${Date.now()}@sakanly.com`;
+  await call('POST', '/api/auth/users', { name: 'Target viewer', email, password: 'viewerpass1', role: 'VIEWER' });
+  const vt = (await call('POST', '/api/auth/login', { email, password: 'viewerpass1' })).body.token;
+  assert.equal((await call('GET', `/api/targets?month=${month}`, null, vt)).status, 200);
+  assert.equal((await call('PUT', '/api/targets', { month, targets: [] }, vt)).status, 403);
 });
