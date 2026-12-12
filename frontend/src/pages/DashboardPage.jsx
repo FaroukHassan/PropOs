@@ -44,7 +44,7 @@ export default function DashboardPage() {
         <Stat label={t("Occupancy rate")} value={pct(d.partitions.occupancy)}
           sub={t("{0} of {1} rooms · {2} available · {3} not ready", [d.partitions.occupied, d.partitions.total, d.partitions.available, d.partitions.notReady])} progress={d.partitions.occupancy} />
         <Stat label={t("Holiday homes")} value={pct(d.holiday.occupancy)}
-          sub={d.holiday.units ? t("{0} nights · ADR {1}", [d.holiday.bookedNights, money(d.holiday.adr)]) : t("No holiday homes yet")} progress={d.holiday.occupancy} />
+          sub={d.holiday.units ? (d.holiday.leasedNights ? t("{0} nights ({1} monthly tenant) · ADR {2}", [d.holiday.bookedNights, d.holiday.leasedNights, money(d.holiday.adr)]) : t("{0} nights · ADR {1}", [d.holiday.bookedNights, money(d.holiday.adr)])) : t("No holiday homes yet")} progress={d.holiday.occupancy} />
       </div>
 
       {(can.view('leasing') || can.view('dashboard')) && <TargetsCard month={period.month || period.to.slice(0, 7)} />}

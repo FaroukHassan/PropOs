@@ -1159,5 +1159,6 @@ export default {
  "Note": "ملاحظة",
  "Agent name": "اسم الوكيل",
  "Short term + Holiday homes": "إيجار قصير + بيوت العطلات",
- "Team total": "إجمالي الفريق"
+ "Team total": "إجمالي الفريق",
+ "{0} nights ({1} monthly tenant) · ADR {2}": "{0} ليلة ({1} مستأجر شهري) · متوسط الليلة {2}"
 };

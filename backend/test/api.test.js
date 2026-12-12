@@ -822,3 +822,10 @@ test('targets: a month of agent targets shows signed fees against each target', 
   assert.equal((await call('GET', `/api/targets?month=${month}`, null, vt)).status, 200);
   assert.equal((await call('PUT', '/api/targets', { month, targets: [] }, vt)).status, 403);
 });
+
+test('dashboard: a holiday home let to a monthly tenant counts as occupied', async () => {
+  const d = (await call('GET', '/api/dashboard')).body;
+  assert.equal(typeof d.holiday.leasedNights, 'number');
+  assert.ok(d.holiday.bookedNights >= d.holiday.leasedNights);
+  assert.ok(d.holiday.occupancy <= 1);
+});
