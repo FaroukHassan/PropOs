@@ -1176,5 +1176,7 @@ export default {
  "{0} leads · {1} viewings · {2} reserved": "{0} عملاء · {1} معاينات · {2} محجوز",
  "No signed deals for {0} this month.": "لا توجد صفقات موقّعة لـ{0} هذا الشهر.",
  "Click an agent to see the deals they signed this month. Achieved = agency fee of deals signed this month.": "اضغط على الوكيل لرؤية صفقاته الموقّعة هذا الشهر. المحقق = عمولة الصفقات الموقّعة هذا الشهر.",
- "All agents · {0}": "كل الوكلاء · {0}"
+ "All agents · {0}": "كل الوكلاء · {0}",
+ "Pipeline: {0} leads · {1} viewings · {2} reserved": "قيد المتابعة: {0} عملاء · {1} معاينات · {2} محجوز",
+ "Also in the pipeline (no target set)": "وكلاء آخرون قيد المتابعة (بدون هدف)"
 };

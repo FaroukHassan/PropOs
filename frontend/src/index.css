@@ -634,3 +634,4 @@ button.stat { font: inherit; text-align: start; color: inherit; width: 100%; }
 .target-edit-row { display: grid; grid-template-columns: 1.2fr 1.6fr .9fr .8fr 1.2fr auto; gap: 8px; align-items: center; }
 .target-edit-row.head { padding: 0 2px; }
 @media (max-width: 700px) { .target-edit-row { grid-template-columns: 1fr 1fr; } .target-edit-row.head { display: none; } }
+.target-other { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--bg-3); }

@@ -60,6 +60,7 @@ export default function TargetsCard({ month }) {
                 <div className="grow">
                   <div className="bold">{r.agent}</div>
                   <div className="tiny faint">{r.line || '—'}{r.deals ? ` · ${t("{0} of {1} deals", [r.signed, r.deals])}` : ` · ${t("{0} deals", [r.signed])}`}</div>
+                  {r.open && r.open.LEAD + r.open.VIEWING + r.open.RESERVED > 0 && <div className="tiny" style={{ marginTop: 2 }}>{t("Pipeline: {0} leads · {1} viewings · {2} reserved", [r.open.LEAD, r.open.VIEWING, r.open.RESERVED])}{r.open.fees ? ` · ${money(r.open.fees)}` : ''}</div>}
                 </div>
                 <div className="right">
                   <div className="num bold">{money(r.achieved)} <span className="tiny faint">/ {money(r.amount)}</span></div>
@@ -71,6 +72,15 @@ export default function TargetsCard({ month }) {
             </div>
           ))}
         </div>
+        {(d.otherPipeline || []).length > 0 && <div className="target-other">
+          <div className="small muted" style={{ marginBottom: 4 }}>{t("Also in the pipeline (no target set)")}</div>
+          {d.otherPipeline.map(a => (
+            <div key={a.agent || 'none'} className="list-item">
+              <div className="grow bold">{a.agent || t("No agent")}</div>
+              <div className="small">{t("{0} leads · {1} viewings · {2} reserved", [a.LEAD, a.VIEWING, a.RESERVED])}{a.fees ? ` · ${money(a.fees)}` : ''}</div>
+            </div>
+          ))}
+        </div>}
         {elapsed > 0 && elapsed < 1 && <div className="tiny faint" style={{ marginTop: 8 }}>{t("The line on each bar marks where the team should be today ({0} of the month gone).", [pct(elapsed)])}</div>}
         {d.unassigned.deals > 0 && <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
           {t("{0} signed deals this month ({1}) have no agent with a target. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
