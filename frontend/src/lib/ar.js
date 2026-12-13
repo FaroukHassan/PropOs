@@ -1178,5 +1178,7 @@ export default {
  "Click an agent to see the deals they signed this month. Achieved = agency fee of deals signed this month.": "اضغط على الوكيل لرؤية صفقاته الموقّعة هذا الشهر. المحقق = عمولة الصفقات الموقّعة هذا الشهر.",
  "All agents · {0}": "كل الوكلاء · {0}",
  "Pipeline: {0} leads · {1} viewings · {2} reserved": "قيد المتابعة: {0} عملاء · {1} معاينات · {2} محجوز",
- "Also in the pipeline (no target set)": "وكلاء آخرون قيد المتابعة (بدون هدف)"
+ "Also in the pipeline (no target set)": "وكلاء آخرون قيد المتابعة (بدون هدف)",
+ "Outside the target": "خارج الهدف",
+ "{0} signed deals this month ({1}) have no agent. Add the agent's name on each deal so it counts.": "{0} صفقة موقّعة هذا الشهر ({1}) بدون اسم وكيل. أضف اسم الوكيل على كل صفقة لتُحتسب."
 };

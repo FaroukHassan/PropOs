@@ -73,17 +73,23 @@ export default function TargetsCard({ month }) {
           ))}
         </div>
         {(d.otherPipeline || []).length > 0 && <div className="target-other">
-          <div className="small muted" style={{ marginBottom: 4 }}>{t("Also in the pipeline (no target set)")}</div>
+          <div className="small muted" style={{ marginBottom: 4 }}>{t("Outside the target")}</div>
           {d.otherPipeline.map(a => (
             <div key={a.agent || 'none'} className="list-item">
-              <div className="grow bold">{a.agent || t("No agent")}</div>
-              <div className="small">{t("{0} leads · {1} viewings · {2} reserved", [a.LEAD, a.VIEWING, a.RESERVED])}{a.fees ? ` · ${money(a.fees)}` : ''}</div>
+              <div className="grow">
+                <div className="bold">{a.agent || t("No agent")}</div>
+                <div className="tiny faint">{t("{0} leads · {1} viewings · {2} reserved", [a.LEAD, a.VIEWING, a.RESERVED])}{a.fees ? ` · ${money(a.fees)}` : ''}</div>
+              </div>
+              <div className="right">
+                <div className="num bold">{money(a.achieved)}</div>
+                <div className="tiny faint">{t("{0} deals", [a.signed])}{a.achieved > a.collected ? ` · ${t("{0} to collect", [money(a.achieved - a.collected)])}` : ''}</div>
+              </div>
             </div>
           ))}
         </div>}
         {elapsed > 0 && elapsed < 1 && <div className="tiny faint" style={{ marginTop: 8 }}>{t("The line on each bar marks where the team should be today ({0} of the month gone).", [pct(elapsed)])}</div>}
         {d.unassigned.deals > 0 && <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
-          {t("{0} signed deals this month ({1}) have no agent with a target. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
+          {t("{0} signed deals this month ({1}) have no agent. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
         </div>}
       </>}
 
@@ -237,7 +243,7 @@ export function AgentTargets({ month, fallback }) {
           <div className="tiny faint" style={{ padding: '8px 16px 14px' }}>{t("Click an agent to see the deals they signed this month. Achieved = agency fee of deals signed this month.")}</div>
         </div>
         {d.unassigned.deals > 0 && <div className="alert alert-info">
-          {t("{0} signed deals this month ({1}) have no agent with a target. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
+          {t("{0} signed deals this month ({1}) have no agent. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
         </div>}
       </>}
       {fallback}
