@@ -60,20 +60,36 @@ export default function TargetsCard({ month }) {
                 <div className="grow">
                   <div className="bold">{r.agent}</div>
                   <div className="tiny faint">{r.line || '—'}{r.deals ? ` · ${t("{0} of {1} deals", [r.signed, r.deals])}` : ` · ${t("{0} deals", [r.signed])}`}</div>
+                  {r.open && r.open.LEAD + r.open.VIEWING + r.open.RESERVED > 0 && <div className="tiny" style={{ marginTop: 2 }}>{t("Pipeline: {0} leads · {1} viewings · {2} reserved", [r.open.LEAD, r.open.VIEWING, r.open.RESERVED])}{r.open.fees ? ` · ${money(r.open.fees)}` : ''}</div>}
                 </div>
                 <div className="right">
-                  <div className="num bold">{money(r.achieved)} <span className="tiny faint">/ {money(r.amount)}</span></div>
-                  <Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge>
+                  <div className="num bold">{money(r.achieved)} {r.amount > 0 && <span className="tiny faint">/ {money(r.amount)}</span>}</div>
+                  {r.amount > 0 ? <Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge> : <span className="tiny faint">{t("No personal target")}</span>}
                 </div>
               </div>
-              <TargetBar progress={r.progress} elapsed={elapsed} />
+              {r.amount > 0 && <TargetBar progress={r.progress} elapsed={elapsed} />}
               {r.notes && <div className="tiny faint" style={{ marginTop: 4 }}>{r.notes}</div>}
             </div>
           ))}
         </div>
+        {(d.otherPipeline || []).length > 0 && <div className="target-other">
+          <div className="small muted" style={{ marginBottom: 4 }}>{t("Outside the target")}</div>
+          {d.otherPipeline.map(a => (
+            <div key={a.agent || 'none'} className="list-item">
+              <div className="grow">
+                <div className="bold">{a.agent || t("No agent")}</div>
+                <div className="tiny faint">{t("{0} leads · {1} viewings · {2} reserved", [a.LEAD, a.VIEWING, a.RESERVED])}{a.fees ? ` · ${money(a.fees)}` : ''}</div>
+              </div>
+              <div className="right">
+                <div className="num bold">{money(a.achieved)}</div>
+                <div className="tiny faint">{t("{0} deals", [a.signed])}{a.achieved > a.collected ? ` · ${t("{0} to collect", [money(a.achieved - a.collected)])}` : ''}</div>
+              </div>
+            </div>
+          ))}
+        </div>}
         {elapsed > 0 && elapsed < 1 && <div className="tiny faint" style={{ marginTop: 8 }}>{t("The line on each bar marks where the team should be today ({0} of the month gone).", [pct(elapsed)])}</div>}
         {d.unassigned.deals > 0 && <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
-          {t("{0} signed deals this month ({1}) have no agent with a target. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
+          {t("{0} signed deals this month ({1}) have no agent. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
         </div>}
       </>}
 
@@ -202,10 +218,10 @@ export function AgentTargets({ month, fallback }) {
                 {d.targets.map(r => <Fragment key={r.id}>
                   <tr className="clickable" onClick={() => setOpen(open === r.id ? null : r.id)}>
                     <td><div className="bold">{r.agent}</div><div className="tiny faint">{r.line || '—'}{r.notes ? ` · ${r.notes}` : ''}</div></td>
-                    <td><div className="row-between small"><Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge></div><TargetBar progress={r.progress} elapsed={elapsed} /></td>
-                    <td className="num nowrap">{money(r.amount)}</td>
+                    <td>{r.amount > 0 ? <><div className="row-between small"><Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge></div><TargetBar progress={r.progress} elapsed={elapsed} /></> : <span className="tiny faint">{t("Counts toward the team target")}</span>}</td>
+                    <td className="num nowrap">{r.amount > 0 ? money(r.amount) : t("No personal target")}</td>
                     <td className="num bold nowrap">{money(r.achieved)}</td>
-                    <td className="num nowrap">{money(Math.max(0, r.amount - r.achieved))}</td>
+                    <td className="num nowrap">{r.amount > 0 ? money(Math.max(0, r.amount - r.achieved)) : '—'}</td>
                     <td className="num">{r.deals ? t("{0} of {1}", [r.signed, r.deals]) : r.signed}<div className="tiny faint">{t("{0} short · {1} yearly", [r.shortTerm, r.yearly])}</div></td>
                     <td className="num">{money(r.collected)}{r.outstanding > 0 && <div className="tiny faint">{t("{0} to collect", [money(r.outstanding)])}</div>}</td>
                     <td className="num">{money(r.commission)}</td>
@@ -227,7 +243,7 @@ export function AgentTargets({ month, fallback }) {
           <div className="tiny faint" style={{ padding: '8px 16px 14px' }}>{t("Click an agent to see the deals they signed this month. Achieved = agency fee of deals signed this month.")}</div>
         </div>
         {d.unassigned.deals > 0 && <div className="alert alert-info">
-          {t("{0} signed deals this month ({1}) have no agent with a target. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
+          {t("{0} signed deals this month ({1}) have no agent. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
         </div>}
       </>}
       {fallback}

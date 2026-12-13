@@ -62,13 +62,26 @@ router.get('/', ah(async (req, res) => {
     };
   });
   const other = signed.filter(d => !used.has(d.id));
+  // open deals of agents with no target this month, so the dashboard still shows their pipeline
+  const otherOpen = {};
+  const row = k => (otherOpen[k] ||= { agent: k, LEAD: 0, VIEWING: 0, RESERVED: 0, fees: 0, signed: 0, achieved: 0, collected: 0 });
+  for (const d of open.filter(x => !usedOpen.has(x.id) && x.agent)) { const a = row(d.agent); a[d.status]++; a.fees += d.fee || 0; }
+  // agents with no target (e.g. the owner) still show what they signed this month, outside the team target
+  for (const d of other.filter(x => x.agent)) {
+    const a = row(d.agent); a.signed++; a.achieved += d.fee || 0;
+    a.collected += d.transactions.filter(t => t.category === 'LEASING_COMMISSION').reduce((x, t) => x + t.amount, 0);
+  }
+  const noAgent = other.filter(x => !x.agent);
   const target = rows.reduce((a, r) => a + r.amount, 0);
   const achieved = rows.reduce((a, r) => a + r.achieved, 0);
   res.json({
     month, targets: rows,
     team: { target: round(target), achieved: round(achieved), progress: target > 0 ? achieved / target : null, signed: rows.reduce((a, r) => a + r.signed, 0) },
     // signed deals this month with no agent or an agent who has no target
-    unassigned: { deals: other.length, fees: round(other.reduce((a, d) => a + (d.fee || 0), 0)), agents: [...new Set(other.map(d => d.agent || null))] },
+    otherPipeline: Object.values(otherOpen).map(a => ({ ...a, fees: round(a.fees), achieved: round(a.achieved), collected: round(a.collected) }))
+      .sort((a, b) => b.achieved - a.achieved || (b.LEAD + b.VIEWING + b.RESERVED) - (a.LEAD + a.VIEWING + a.RESERVED)),
+    // signed deals with no agent name at all (they can't count for anyone)
+    unassigned: { deals: noAgent.length, fees: round(noAgent.reduce((a, d) => a + (d.fee || 0), 0)) },
   });
 }));
 
