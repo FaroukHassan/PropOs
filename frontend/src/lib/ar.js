@@ -1182,5 +1182,11 @@ export default {
  "Outside the target": "خارج الهدف",
  "{0} signed deals this month ({1}) have no agent. Add the agent's name on each deal so it counts.": "{0} صفقة موقّعة هذا الشهر ({1}) بدون اسم وكيل. أضف اسم الوكيل على كل صفقة لتُحتسب.",
  "No personal target": "بدون هدف شخصي",
- "Counts toward the team target": "يُحتسب ضمن هدف الفريق"
+ "Counts toward the team target": "يُحتسب ضمن هدف الفريق",
+ "Open tenant profile": "فتح ملف المستأجر",
+ "Rent paid (all time)": "الإيجار المدفوع (الكل)",
+ "{0} payments": "{0} دفعات",
+ "since {0}": "منذ {0}",
+ "No payments recorded yet.": "لا توجد مدفوعات مسجلة بعد.",
+ "What": "البند"
 };

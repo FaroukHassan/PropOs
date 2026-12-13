@@ -47,7 +47,7 @@ async function rentCollection(orgId, key, q = {}) {
       const balance = round(due - collected);
       const status = balance <= 0 ? 'PAID' : collected > 0 ? 'PARTIAL' : dueDate < today ? 'OVERDUE' : 'DUE';
       return {
-        month: key, leaseId: l.id, tenant: l.tenant.name, phone: l.tenant.phone,
+        month: key, leaseId: l.id, tenantId: l.tenantId, tenant: l.tenant.name, phone: l.tenant.phone,
         building: l.unit.building.name, unit: l.unit.number, unitId: l.unitId, space: l.space?.code || null,
         due, collected, balance: Math.max(balance, 0), dueDate, status,
       };

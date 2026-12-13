@@ -1,4 +1,5 @@
 // frontend/src/pages/RentPage.jsx — who has paid this month (replaces "Rent by Partition")
+import TenantProfile from '../components/TenantProfile';
 import { t } from '../lib/i18n';
 import { useState, useMemo, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -23,6 +24,7 @@ export default function RentPage() {
   const range = !period.month; // more than one month → show which month each line is for
   const { data, loading, error, refetch } = useApi(scoped('/reports/rent-collection', period.params));
   const [pay, setPay] = useState(null);
+  const [profile, setProfile] = useState(null);
 
   const all = data?.rows || [];
   const rows = useMemo(() => {
@@ -80,7 +82,7 @@ export default function RentPage() {
                   {list.map(r => (
                     <tr key={`${r.leaseId}-${r.month}`}>
                       <td className="bold">{r.space || t("Whole flat")}</td>
-                      <td>{r.tenant}<div className="tiny faint"><bdi dir="ltr">{r.phone}</bdi></div></td>
+                      <td><button type="button" className="tenant-link bold" title={t("Open tenant profile")} onClick={() => r.tenantId && setProfile(r.tenantId)}>{r.tenant}</button><div className="tiny faint"><bdi dir="ltr">{r.phone}</bdi></div></td>
                       {range && <td className="small nowrap">{monthLabel(r.month)}</td>}
                       <td className="small">{date(r.dueDate)}</td>
                       <td className="num">{money(r.due)}</td><td className="num">{money(r.collected)}</td>
@@ -113,6 +115,7 @@ export default function RentPage() {
             toast(t("Payment recorded")); setPay(null); refetch();
           }} />
       )}
+      {profile && <TenantProfile tenantId={profile} onClose={() => setProfile(null)} onChanged={refetch} />}
     </>
   );
 }
