@@ -41,6 +41,7 @@ model Org {
   photos      UnitPhoto[]
   marketStats MarketStat[]
   marketListings MarketListing[]
+  targets     Target[]
   createdAt   DateTime      @default(now())
 }
 
@@ -737,4 +738,24 @@ model MarketListing {
   updatedAt    DateTime      @updatedAt
 
   @@index([orgId, active, purpose])
+}
+
+// Monthly sales targets for the leasing team. Progress is the agency fee of deals the agent
+// signed that month (LeasingDeal.agent matched by name).
+model Target {
+  id        String   @id @default(uuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id])
+  month     String   // "2026-12"
+  agent     String   // as written on deals, e.g. "Ahmed Gamal"
+  line      String?  // what they sell, e.g. "Short term + Holiday homes"
+  amount    Float    // AED target for the month
+  deals     Int?     // optional target number of signed deals
+  notes     String?
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, month, agent])
+  @@index([orgId, month])
 }

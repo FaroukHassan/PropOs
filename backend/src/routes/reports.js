@@ -77,11 +77,27 @@ async function holidayStats(orgId, { start, end }, q = {}) {
     bookedNights += n;
     revenue += ((b.totalAmount - b.channelFee) * n) / total;
   }
+  // a holiday home let to a monthly tenant is occupied too (nights not already covered by a booking)
+  const nightlyNights = bookedNights;
+  const leases = await prisma.lease.findMany({
+    where: { orgId, AND: [unitScope(q), { unit: { is: { mode: 'HOLIDAY', active: true } } }], status: { in: ['ACTIVE', 'NOTICE', 'ENDED'] }, startDate: { lt: end }, OR: [{ endDate: null }, { endDate: { gte: start } }] },
+    select: { unitId: true, spaceId: true, startDate: true, endDate: true, status: true },
+  });
+  let leasedNights = 0;
+  for (const l of leases) {
+    const to = l.endDate ? addDays(startOfDay(l.endDate), 1) : end;
+    if (l.status === 'ENDED' && !l.endDate) continue;
+    const mine = bookings.filter(b => b.unitId === l.unitId && (!l.spaceId || !b.spaceId || b.spaceId === l.spaceId));
+    let n = nightsWithin(l.startDate, to, start, end);
+    for (const b of mine) n -= nightsWithin(b.checkIn < l.startDate ? l.startDate : b.checkIn, b.checkOut > to ? to : b.checkOut, start, end);
+    leasedNights += Math.max(0, n);
+  }
+  bookedNights = Math.min(bookedNights + leasedNights, units * daysInMonth);
   const available = units * daysInMonth;
   return {
-    units, bookings: bookings.length, bookedNights, availableNights: available,
+    units, bookings: bookings.length, bookedNights, leasedNights, availableNights: available,
     occupancy: available ? bookedNights / available : 0,
-    adr: bookedNights ? Math.round(revenue / bookedNights) : 0, netRevenue: round(revenue),
+    adr: nightlyNights ? Math.round(revenue / nightlyNights) : 0, netRevenue: round(revenue),
   };
 }
 

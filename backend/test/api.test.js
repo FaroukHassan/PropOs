@@ -800,3 +800,32 @@ test('rent saved against a room without a tenancy is linked to the tenancy on th
   assert.equal(again.body.leaseId, l.id);
   await call('DELETE', `/api/transactions/${t.body.id}`);
 });
+
+test('targets: a month of agent targets shows signed fees against each target', async () => {
+  const month = new Date().toISOString().slice(0, 7);
+  const put = await call('PUT', '/api/targets', { month, targets: [
+    { agent: 'Ahmed Gamal', line: 'Short term + Holiday homes', amount: 30000 },
+    { agent: 'Sami Test', amount: 20000, deals: 4 },
+  ] });
+  assert.equal(put.status, 200, JSON.stringify(put.body));
+  const d = (await call('POST', '/api/leasing', { clientName: 'Target client', contractType: 'SHORT_TERM', agent: 'Gamal', fee: 3000 })).body;
+  await call('PATCH', `/api/leasing/${d.id}`, { status: 'SIGNED' });
+  const r = (await call('GET', `/api/targets?month=${month}`)).body;
+  assert.equal(r.targets.length, 2);
+  assert.equal(r.targets[0].agent, 'Ahmed Gamal');
+  assert.ok(r.targets[0].achieved >= 3000, '"Gamal" on a deal counts for "Ahmed Gamal"');
+  assert.equal(r.team.target, 50000);
+  assert.equal((await call('PUT', '/api/targets', { month, targets: [{ agent: 'X', amount: 1 }, { agent: 'x', amount: 2 }] })).status, 422);
+  const email = `tview${Date.now()}@sakanly.com`;
+  await call('POST', '/api/auth/users', { name: 'Target viewer', email, password: 'viewerpass1', role: 'VIEWER' });
+  const vt = (await call('POST', '/api/auth/login', { email, password: 'viewerpass1' })).body.token;
+  assert.equal((await call('GET', `/api/targets?month=${month}`, null, vt)).status, 200);
+  assert.equal((await call('PUT', '/api/targets', { month, targets: [] }, vt)).status, 403);
+});
+
+test('dashboard: a holiday home let to a monthly tenant counts as occupied', async () => {
+  const d = (await call('GET', '/api/dashboard')).body;
+  assert.equal(typeof d.holiday.leasedNights, 'number');
+  assert.ok(d.holiday.bookedNights >= d.holiday.leasedNights);
+  assert.ok(d.holiday.occupancy <= 1);
+});

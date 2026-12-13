@@ -618,3 +618,19 @@ button.stat { font: inherit; text-align: start; color: inherit; width: 100%; }
 .stat-link { border: 1px solid var(--line, #e3e6ee); background: transparent; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; color: var(--text-2, #4a5670); }
 .stat-link.ok:hover { border-color: #2e9e6b; color: #1f7a51; background: #eaf7f0; }
 .stat-link.due:hover { border-color: #c9a46a; color: #8a6a35; background: #f7f1e6; }
+
+/* Leasing targets card (dashboard) */
+.target-team { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.target-big { font-size: 22px; font-weight: 700; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+.target-bar { position: relative; overflow: visible; }
+.target-bar > div { border-radius: 4px; }
+.target-bar > div.done { background: var(--green, #2f855a); }
+.target-bar.big { height: 10px; }
+.target-bar .pace { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--navy); opacity: .55; border-radius: 1px; }
+.target-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 22px; margin-top: 16px; }
+.target-row { padding: 10px 0; border-top: 1px solid var(--bg-3); font-size: 13px; }
+.target-row .bar { margin-top: 8px; }
+.target-edit { display: grid; gap: 8px; }
+.target-edit-row { display: grid; grid-template-columns: 1.2fr 1.6fr .9fr .8fr 1.2fr auto; gap: 8px; align-items: center; }
+.target-edit-row.head { padding: 0 2px; }
+@media (max-width: 700px) { .target-edit-row { grid-template-columns: 1fr 1fr; } .target-edit-row.head { display: none; } }
