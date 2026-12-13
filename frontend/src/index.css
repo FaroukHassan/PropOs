@@ -635,3 +635,8 @@ button.stat { font: inherit; text-align: start; color: inherit; width: 100%; }
 .target-edit-row.head { padding: 0 2px; }
 @media (max-width: 700px) { .target-edit-row { grid-template-columns: 1fr 1fr; } .target-edit-row.head { display: none; } }
 .target-other { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--bg-3); }
+.table-compact td, .table-compact th { padding: 7px 10px; }
+.num.neg { color: var(--red, #c0392b); }
+.stat-value.small-value { font-size: 18px; }
+.tenant-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; text-decoration: underline; text-decoration-color: var(--bg-3, #ddd); text-underline-offset: 3px; }
+.tenant-link:hover { color: var(--gold, #b8945a); text-decoration-color: currentColor; }
