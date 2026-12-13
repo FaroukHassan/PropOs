@@ -63,11 +63,11 @@ export default function TargetsCard({ month }) {
                   {r.open && r.open.LEAD + r.open.VIEWING + r.open.RESERVED > 0 && <div className="tiny" style={{ marginTop: 2 }}>{t("Pipeline: {0} leads · {1} viewings · {2} reserved", [r.open.LEAD, r.open.VIEWING, r.open.RESERVED])}{r.open.fees ? ` · ${money(r.open.fees)}` : ''}</div>}
                 </div>
                 <div className="right">
-                  <div className="num bold">{money(r.achieved)} <span className="tiny faint">/ {money(r.amount)}</span></div>
-                  <Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge>
+                  <div className="num bold">{money(r.achieved)} {r.amount > 0 && <span className="tiny faint">/ {money(r.amount)}</span>}</div>
+                  {r.amount > 0 ? <Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge> : <span className="tiny faint">{t("No personal target")}</span>}
                 </div>
               </div>
-              <TargetBar progress={r.progress} elapsed={elapsed} />
+              {r.amount > 0 && <TargetBar progress={r.progress} elapsed={elapsed} />}
               {r.notes && <div className="tiny faint" style={{ marginTop: 4 }}>{r.notes}</div>}
             </div>
           ))}
@@ -218,10 +218,10 @@ export function AgentTargets({ month, fallback }) {
                 {d.targets.map(r => <Fragment key={r.id}>
                   <tr className="clickable" onClick={() => setOpen(open === r.id ? null : r.id)}>
                     <td><div className="bold">{r.agent}</div><div className="tiny faint">{r.line || '—'}{r.notes ? ` · ${r.notes}` : ''}</div></td>
-                    <td><div className="row-between small"><Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge></div><TargetBar progress={r.progress} elapsed={elapsed} /></td>
-                    <td className="num nowrap">{money(r.amount)}</td>
+                    <td>{r.amount > 0 ? <><div className="row-between small"><Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge></div><TargetBar progress={r.progress} elapsed={elapsed} /></> : <span className="tiny faint">{t("Counts toward the team target")}</span>}</td>
+                    <td className="num nowrap">{r.amount > 0 ? money(r.amount) : t("No personal target")}</td>
                     <td className="num bold nowrap">{money(r.achieved)}</td>
-                    <td className="num nowrap">{money(Math.max(0, r.amount - r.achieved))}</td>
+                    <td className="num nowrap">{r.amount > 0 ? money(Math.max(0, r.amount - r.achieved)) : '—'}</td>
                     <td className="num">{r.deals ? t("{0} of {1}", [r.signed, r.deals]) : r.signed}<div className="tiny faint">{t("{0} short · {1} yearly", [r.shortTerm, r.yearly])}</div></td>
                     <td className="num">{money(r.collected)}{r.outstanding > 0 && <div className="tiny faint">{t("{0} to collect", [money(r.outstanding)])}</div>}</td>
                     <td className="num">{money(r.commission)}</td>
