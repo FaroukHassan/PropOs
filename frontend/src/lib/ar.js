@@ -1160,5 +1160,21 @@ export default {
  "Agent name": "اسم الوكيل",
  "Short term + Holiday homes": "إيجار قصير + بيوت العطلات",
  "Team total": "إجمالي الفريق",
- "{0} nights ({1} monthly tenant) · ADR {2}": "{0} ليلة ({1} مستأجر شهري) · متوسط الليلة {2}"
+ "{0} nights ({1} monthly tenant) · ADR {2}": "{0} ليلة ({1} مستأجر شهري) · متوسط الليلة {2}",
+ "Targets by agent · {0}": "الأهداف حسب الوكيل · {0}",
+ "Team target": "هدف الفريق",
+ "Left to reach target": "المتبقي للوصول للهدف",
+ "{0} of the month gone": "مضى {0} من الشهر",
+ "{0} fees collected": "{0} عمولات محصّلة",
+ "In the pipeline": "قيد المتابعة",
+ "{0} in fees if they sign": "{0} عمولات إذا تم التوقيع",
+ "Progress": "الإنجاز",
+ "Target": "الهدف",
+ "Achieved": "المحقق",
+ "Left": "المتبقي",
+ "{0} short · {1} yearly": "{0} قصير · {1} سنوي",
+ "{0} leads · {1} viewings · {2} reserved": "{0} عملاء · {1} معاينات · {2} محجوز",
+ "No signed deals for {0} this month.": "لا توجد صفقات موقّعة لـ{0} هذا الشهر.",
+ "Click an agent to see the deals they signed this month. Achieved = agency fee of deals signed this month.": "اضغط على الوكيل لرؤية صفقاته الموقّعة هذا الشهر. المحقق = عمولة الصفقات الموقّعة هذا الشهر.",
+ "All agents · {0}": "كل الوكلاء · {0}"
 };

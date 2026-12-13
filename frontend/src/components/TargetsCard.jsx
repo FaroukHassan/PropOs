@@ -1,12 +1,12 @@
 // frontend/src/components/TargetsCard.jsx — the leasing team's monthly targets on the dashboard.
 // Progress = agency fee of deals each agent signed that month. Super admins edit the targets here.
-import { useState } from 'react';
+import { useState, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { t, isAr } from '../lib/i18n';
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
-import { money, pct, monthKey, monthLabel } from '../lib/format';
+import { money, pct, monthKey, monthLabel, shortDate } from '../lib/format';
 import { Modal, Badge, useToast } from './ui';
 
 const tone = p => (p === null ? 'pending' : p >= 1 ? 'green' : p >= 0.5 ? 'amber' : 'red');
@@ -83,7 +83,7 @@ export default function TargetsCard({ month }) {
   );
 }
 
-function TargetBar({ progress, elapsed, big }) {
+export function TargetBar({ progress, elapsed, big }) {
   const w = Math.max(0, Math.min(100, (progress || 0) * 100));
   return (
     <div className={`bar target-bar ${big ? 'big' : ''}`}>
@@ -151,4 +151,88 @@ function shiftKey(key, n) {
   const [y, m] = key.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + n, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+// ─── Leasing page › Agents: each agent's target in detail ───────────────────
+export function AgentTargets({ month, fallback }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const { data: d, error, refetch } = useApi(`/targets?month=${month}`);
+  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(null);
+  if (error) return <div className="alert alert-error">{error}</div>;
+  if (!d) return null;
+  const elapsed = monthElapsed(month);
+  const team = d.team;
+  const head = (
+    <div className="card-head">
+      <div className="card-title">{t("Targets by agent · {0}", [monthLabel(month)])}</div>
+      {can.admin && <button className="btn btn-sm" onClick={() => setEditing(true)}>{d.targets.length ? t("Edit targets") : t("Set targets")}</button>}
+    </div>
+  );
+
+  return (
+    <div className="stack">
+      {d.targets.length === 0 ? <div className="card">{head}<p className="muted small">{t("No targets set for this month.")}</p></div> : <>
+        <div className="grid g4">
+          <div className="stat accent">
+            <div className="stat-label">{t("Team target")}</div>
+            <div className="stat-value">{pct(team.progress)}</div>
+            <div className="stat-sub">{t("{0} of {1}", [money(team.achieved), money(team.target)])}</div>
+            <TargetBar progress={team.progress} elapsed={elapsed} />
+          </div>
+          <div className="stat"><div className="stat-label">{t("Left to reach target")}</div><div className="stat-value">{money(Math.max(0, team.target - team.achieved))}</div>
+            <div className="stat-sub">{elapsed > 0 && elapsed < 1 ? t("{0} of the month gone", [pct(elapsed)]) : ''}</div></div>
+          <div className="stat"><div className="stat-label">{t("Deals signed")}</div><div className="stat-value">{team.signed}</div>
+            <div className="stat-sub">{t("{0} fees collected", [money(d.targets.reduce((a, r) => a + r.collected, 0))])}</div></div>
+          <div className="stat"><div className="stat-label">{t("In the pipeline")}</div>
+            <div className="stat-value">{d.targets.reduce((a, r) => a + r.open.LEAD + r.open.VIEWING + r.open.RESERVED, 0)}</div>
+            <div className="stat-sub">{t("{0} in fees if they sign", [money(d.targets.reduce((a, r) => a + r.open.fees, 0))])}</div></div>
+        </div>
+
+        <div className="card card-flush">
+          {head}
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr>
+                <th>{t("Agent")}</th><th style={{ minWidth: 180 }}>{t("Progress")}</th><th className="num">{t("Target")}</th><th className="num">{t("Achieved")}</th>
+                <th className="num">{t("Left")}</th><th className="num">{t("Deals signed")}</th><th className="num">{t("Collected")}</th><th className="num">{t("Agent commission")}</th><th>{t("Pipeline")}</th>
+              </tr></thead>
+              <tbody>
+                {d.targets.map(r => <Fragment key={r.id}>
+                  <tr className="clickable" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    <td><div className="bold">{r.agent}</div><div className="tiny faint">{r.line || '—'}{r.notes ? ` · ${r.notes}` : ''}</div></td>
+                    <td><div className="row-between small"><Badge tone={tone(r.progress)}>{pct(r.progress)}</Badge></div><TargetBar progress={r.progress} elapsed={elapsed} /></td>
+                    <td className="num nowrap">{money(r.amount)}</td>
+                    <td className="num bold nowrap">{money(r.achieved)}</td>
+                    <td className="num nowrap">{money(Math.max(0, r.amount - r.achieved))}</td>
+                    <td className="num">{r.deals ? t("{0} of {1}", [r.signed, r.deals]) : r.signed}<div className="tiny faint">{t("{0} short · {1} yearly", [r.shortTerm, r.yearly])}</div></td>
+                    <td className="num">{money(r.collected)}{r.outstanding > 0 && <div className="tiny faint">{t("{0} to collect", [money(r.outstanding)])}</div>}</td>
+                    <td className="num">{money(r.commission)}</td>
+                    <td className="small nowrap">{t("{0} leads · {1} viewings · {2} reserved", [r.open.LEAD, r.open.VIEWING, r.open.RESERVED])}</td>
+                  </tr>
+                  {open === r.id && <tr key={`${r.id}-deals`}><td colSpan={9} style={{ background: 'var(--bg-2, #faf9f6)' }}>
+                    {r.dealList.length === 0 ? <span className="small muted">{t("No signed deals for {0} this month.", [r.agent])}</span> :
+                      r.dealList.map(x => (
+                        <div key={x.id} className="list-item">
+                          <div className="grow"><b>#{x.number}</b> {x.clientName}<div className="tiny faint">{x.where || '—'} · {x.contractType === 'YEARLY' ? t('Yearly') : t('Short term')}</div></div>
+                          <div className="small">{shortDate(x.signedAt)}</div><div className="num bold">{money(x.fee)}</div>
+                        </div>
+                      ))}
+                  </td></tr>}
+                </Fragment>)}
+              </tbody>
+            </table>
+          </div>
+          <div className="tiny faint" style={{ padding: '8px 16px 14px' }}>{t("Click an agent to see the deals they signed this month. Achieved = agency fee of deals signed this month.")}</div>
+        </div>
+        {d.unassigned.deals > 0 && <div className="alert alert-info">
+          {t("{0} signed deals this month ({1}) have no agent with a target. Add the agent's name on each deal so it counts.", [d.unassigned.deals, money(d.unassigned.fees)])}
+        </div>}
+      </>}
+      {fallback}
+      {editing && <EditTargets month={month} rows={d.targets} onClose={() => setEditing(false)}
+        onSaved={() => { setEditing(false); refetch(); toast(t("Targets saved")); }} />}
+    </div>
+  );
 }

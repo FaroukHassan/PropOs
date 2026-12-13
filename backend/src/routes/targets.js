@@ -31,21 +31,32 @@ router.get('/', ah(async (req, res) => {
   const orgId = req.user.orgId;
   const month = monthOf(req);
   const { start, end } = monthRange(month);
-  const [targets, signed] = await Promise.all([
+  const [targets, signed, open] = await Promise.all([
     prisma.target.findMany({ where: { orgId, month }, orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }] }),
     prisma.leasingDeal.findMany({
       where: { orgId, status: 'SIGNED', closedAt: { gte: start, lt: end } },
-      select: { id: true, agent: true, fee: true, contractType: true, transactions: { select: { category: true, amount: true } } },
+      select: { id: true, number: true, clientName: true, property: true, unitNo: true, signedAt: true, agent: true, fee: true, agentCommission: true, contractType: true, transactions: { select: { category: true, amount: true } } },
+      orderBy: { closedAt: 'desc' },
     }),
+    // the pipeline each agent is working now
+    prisma.leasingDeal.findMany({ where: { orgId, status: { in: ['LEAD', 'VIEWING', 'RESERVED'] } }, select: { id: true, agent: true, status: true, fee: true } }),
   ]);
+  const usedOpen = new Set();
   const used = new Set();
   const rows = targets.map(tg => {
     const mine = signed.filter(d => !used.has(d.id) && matches(d.agent, tg.agent));
     mine.forEach(d => used.add(d.id));
     const achieved = mine.reduce((a, d) => a + (d.fee || 0), 0);
     const collected = mine.reduce((a, d) => a + d.transactions.filter(t => t.category === 'LEASING_COMMISSION').reduce((x, t) => x + t.amount, 0), 0);
+    const pipe = open.filter(d => !usedOpen.has(d.id) && matches(d.agent, tg.agent));
+    pipe.forEach(d => usedOpen.add(d.id));
+    const count = st => pipe.filter(d => d.status === st).length;
     return {
       ...tg, achieved: round(achieved), collected: round(collected), signed: mine.length,
+      outstanding: round(Math.max(0, achieved - collected)),
+      commission: round(mine.reduce((a, d) => a + (d.agentCommission || 0), 0)),
+      open: { LEAD: count('LEAD'), VIEWING: count('VIEWING'), RESERVED: count('RESERVED'), fees: round(pipe.reduce((a, d) => a + (d.fee || 0), 0)) },
+      dealList: mine.map(d => ({ id: d.id, number: d.number, clientName: d.clientName, where: [d.property, d.unitNo].filter(Boolean).join(' · '), signedAt: d.signedAt, contractType: d.contractType, fee: round(d.fee) })),
       shortTerm: mine.filter(d => d.contractType === 'SHORT_TERM').length, yearly: mine.filter(d => d.contractType === 'YEARLY').length,
       progress: tg.amount > 0 ? achieved / tg.amount : null,
     };

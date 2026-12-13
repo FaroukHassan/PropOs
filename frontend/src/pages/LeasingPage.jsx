@@ -10,6 +10,7 @@ import { money, date, shortDate, isoDay, today, pct, L, options, downloadCsv, da
 import { dealFields } from '../lib/forms';
 import { Spinner, ErrorBox, Empty, FormModal, Badge, Drawer, Stat, Tabs, useToast } from '../components/ui';
 import LeasingAvailability from '../components/LeasingAvailability';
+import { AgentTargets } from '../components/TargetsCard';
 
 const STAGES = ['LEAD', 'VIEWING', 'RESERVED', 'SIGNED', 'CANCELLED'];
 const NEXT = { LEAD: 'VIEWING', VIEWING: 'RESERVED', RESERVED: 'SIGNED' };
@@ -113,7 +114,7 @@ export default function LeasingPage() {
         </div>
       )}
 
-      {loading && !data ? <Spinner /> : (data || []).length === 0 && !type && !agent ? (
+      {loading && !data ? <Spinner /> : (data || []).length === 0 && !type && !agent && view !== 'agents' ? (
         <Empty icon="◆" title={t('No leasing deals yet')}
           action={can.write && <button className="btn btn-primary" onClick={() => setModal({})}>{t('+ New deal')}</button>}>
           {t('Add every enquiry as a new lead, move it to viewing, reserved and signed, and record the agency fee when it comes in.')}
@@ -160,8 +161,9 @@ export default function LeasingPage() {
           </div>
         )
       ) : (
+        <AgentTargets month={period.month || period.to.slice(0, 7)} fallback={
         <div className="card card-flush">
-          <div className="card-head"><div className="card-title">{t('Agents · {0}', [period.label])}</div></div>
+          <div className="card-head"><div className="card-title">{t('All agents · {0}', [period.label])}</div></div>
           <div className="table-wrap">
             <table className="table">
               <thead><tr><th>{t('Agent')}</th><th className="num">{t('Deals signed')}</th><th className="num">{t('Fees')}</th><th className="num">{t('Agent commission')}</th></tr></thead>
@@ -173,7 +175,7 @@ export default function LeasingPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </div>} />
       )}
 
       {openId && <DealDrawer id={openId} onClose={() => setOpenId(null)} onChanged={reload} onEdit={d => setModal({ deal: d })} />}
