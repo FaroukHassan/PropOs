@@ -640,3 +640,18 @@ button.stat { font: inherit; text-align: start; color: inherit; width: 100%; }
 .stat-value.small-value { font-size: 18px; }
 .tenant-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; text-decoration: underline; text-decoration-color: var(--bg-3, #ddd); text-underline-offset: 3px; }
 .tenant-link:hover { color: var(--gold, #b8945a); text-decoration-color: currentColor; }
+@media (max-width: 760px) {
+  /* keep money on one line in the 2-up stat tiles */
+  .g4 .stat-value { font-size: 17px; white-space: nowrap; }
+  .target-team { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .target-team .right { text-align: start; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .target-team .right .tiny { margin-top: 0 !important; }
+  .target-big { font-size: 20px; }
+  .target-big .small { display: inline-block; }
+  .target-rows { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  /* agent cards on Leasing › Agents: let the progress bar use the row */
+  .table td .target-bar { min-width: 150px; flex: 1; }
+  .table td:has(> .target-bar) { gap: 10px; }
+}
