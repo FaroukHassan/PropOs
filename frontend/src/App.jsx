@@ -31,6 +31,7 @@ import LeasingPage from './pages/LeasingPage';
 import InvoicesPage from './pages/InvoicesPage';
 import MarketingPage from './pages/MarketingPage';
 import MarketPage from './pages/MarketPage';
+import ForecastPage from './pages/ForecastPage';
 
 const NAV = [
   ['Overview', [['/dashboard', '◧', 'Dashboard']]],
@@ -38,12 +39,12 @@ const NAV = [
   ['Leasing', [['/leasing', '◆', 'Leasing deals'], ['/market', '⌖', 'Dubai market']]],
   ['Marketing', [['/marketing', '▶', 'Media library']]],
   ['People', [['/tenants', '☺', 'Tenants'], ['/landlords', '⚿', 'Landlords & owners']]],
-  ['Money', [['/rent', '✓', 'Rent collection'], ['/ledger', '≡', 'Income & expenses'], ['/invoices', '▤', 'Invoices'], ['/cheques', '✎', 'Cheques'], ['/reports', '◔', 'Reports']]],
+  ['Money', [['/rent', '✓', 'Rent collection'], ['/ledger', '≡', 'Income & expenses'], ['/invoices', '▤', 'Invoices'], ['/cheques', '✎', 'Cheques'], ['/reports', '◔', 'Reports'], ['/forecast', '↗', 'Forecast & advisor']]],
   ['Operations', [['/maintenance', '⚒', 'Maintenance'], ['/import', '⇪', 'Import from sheets'], ['/settings', '⚙', 'Settings']]],
 ];
 const TITLES = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([to, , label]) => [to, t(label)])));
 // Screens the apartment filter doesn't apply to
-const NO_SCOPE = ['/landlords', '/import', '/settings', '/leasing', '/invoices', '/market'];
+const NO_SCOPE = ['/forecast', '/landlords', '/import', '/settings', '/leasing', '/invoices', '/market'];
 // Phone bottom bar: the four screens the team opens most; everything else is under "More".
 const TABBAR = [['/dashboard', '◧', 'Home'], ['/partitions', '▦', 'Properties'], ['/rent', '✓', 'Rent'], ['/cheques', '✎', 'Cheques']];
 
@@ -128,6 +129,7 @@ function Shell() {
             <Route path="/market" element={<MarketPage />} />
             <Route path="/cheques" element={<ChequesPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/forecast" element={<ForecastPage />} />
             <Route path="/maintenance" element={<MaintenancePage />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/settings" element={<SettingsPage />} />

@@ -10,7 +10,7 @@ export const SECTION_LABEL = {
 const PATHS = {
   '/dashboard': 'dashboard', '/partitions': 'partitions', '/units': 'apartments', '/bookings': 'bookings', '/leasing': 'leasing', '/market': 'leasing',
   '/tenants': 'tenants', '/landlords': 'landlords', '/rent': 'rent', '/ledger': 'ledger', '/invoices': 'invoices', '/cheques': 'cheques',
-  '/reports': 'reports', '/maintenance': 'maintenance', '/marketing': 'marketing', '/import': 'import',
+  '/reports': 'reports', '/forecast': 'reports', '/maintenance': 'maintenance', '/marketing': 'marketing', '/import': 'import',
 };
 export const sectionOf = path => PATHS[path] || (path.startsWith('/units/') ? 'apartments' : null);
 export const pathOf = section => Object.keys(PATHS).find(p => PATHS[p] === section);

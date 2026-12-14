@@ -640,3 +640,30 @@ button.stat { font: inherit; text-align: start; color: inherit; width: 100%; }
 .stat-value.small-value { font-size: 18px; }
 .tenant-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; text-decoration: underline; text-decoration-color: var(--bg-3, #ddd); text-underline-offset: 3px; }
 .tenant-link:hover { color: var(--gold, #b8945a); text-decoration-color: currentColor; }
+
+/* Forecast & advisor */
+.link-btn { background: none; border: 0; padding: 0; color: var(--gold, #b8945a); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.stat.accent .link-btn { color: #e9d4ab; }
+.stat-value.neg, .neg { color: var(--red, #c0392b); }
+.stat.accent .stat-value.neg { color: #ffb4a8; }
+.forecast-table td:first-child { font-weight: 500; }
+.forecast-table tr.fc-tin td, .forecast-table tr.fc-tout td { font-weight: 700; border-top: 1px solid var(--bg-3); }
+.forecast-table tr.fc-net td { font-weight: 700; background: #f6f5f2; }
+.forecast-table tr.fc-cash td { font-weight: 700; color: #2f855a; }
+.forecast-table tr.fc-cash td.neg { color: var(--red, #c0392b); }
+.forecast-table tr.fc-sub td { background: #fbfaf7; padding-top: 4px; padding-bottom: 4px; }
+.advisor-log { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; margin: 10px 0; }
+.advisor-suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--bg-3, #e5e2da); background: #fff; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; text-align: start; }
+.chip:hover:not(:disabled) { border-color: var(--gold, #b8945a); }
+.chip:disabled { opacity: .5; cursor: default; }
+.advisor-msg { padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.55; max-width: 92%; white-space: pre-wrap; }
+.advisor-msg.user { align-self: flex-end; background: var(--navy, #101e37); color: #fff; }
+.advisor-msg.assistant { align-self: flex-start; background: #f6f5f2; white-space: normal; }
+.advisor-msg.error { align-self: flex-start; background: #fdecea; color: #a03024; }
+.advisor-msg .md p { margin: 0 0 8px; } .advisor-msg .md ul, .advisor-msg .md ol { margin: 0 0 8px; padding-inline-start: 20px; }
+.advisor-msg .md .table-wrap { margin: 6px 0 10px; background: #fff; border-radius: 8px; }
+.advisor-msg .link-btn { display: block; margin-top: 6px; }
+.advisor-ask { display: flex; gap: 8px; align-items: flex-end; }
+.advisor-ask textarea { flex: 1; resize: vertical; min-height: 44px; }
+@media (max-width: 760px) { .advisor-msg { max-width: 100%; } .advisor-ask { flex-direction: column; align-items: stretch; } }

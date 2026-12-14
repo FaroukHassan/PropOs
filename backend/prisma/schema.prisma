@@ -23,6 +23,8 @@ model Org {
   slug        String        @unique
   currency    String        @default("AED")
   trn         String?       // VAT registration number, printed on tax invoices
+  cashOnHand  Float?        // bank + cash balance the owner entered, the forecast starts from it
+  cashOnHandAt DateTime?
   users       User[]
   buildings   Building[]
   units       Unit[]

@@ -39,6 +39,8 @@ function required(method, path, query = {}, body = {}) {
   if (is(/^\/reports\/rent-collection/)) return { need, any: ['rent', 'dashboard'] };
   if (is(/^\/reports\/owner-statement/)) return { need, any: ['landlords'] };
   if (is(/^\/reports\//)) return { need, any: ['reports'] };
+  if (is(/^\/forecast/)) return { need, any: ['reports'] };
+  if (is(/^\/advisor/)) return { need: 'view', any: ['reports'] };
   if (is(/^\/leasing/)) return { need, any: ['leasing'] };
   if (is(/^\/targets/)) return { need, any: read ? ['dashboard', 'leasing'] : ['leasing'] };
   if (is(/^\/import/)) return { need: 'edit', any: ['import'] };

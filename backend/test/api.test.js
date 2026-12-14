@@ -829,3 +829,25 @@ test('dashboard: a holiday home let to a monthly tenant counts as occupied', asy
   assert.ok(d.holiday.bookedNights >= d.holiday.leasedNights);
   assert.ok(d.holiday.occupancy <= 1);
 });
+
+test('forecast: six months of expected money in/out, starting from the cash balance', async () => {
+  const put = await call('PUT', '/api/forecast/cash', { amount: 50000 });
+  assert.equal(put.status, 200, JSON.stringify(put.body));
+  const f = (await call('GET', '/api/forecast')).body;
+  assert.equal(f.months.length, 6);
+  assert.equal(f.months[0].current, true);
+  for (const m of f.months) {
+    assert.equal(typeof m.expected.totalIn, 'number');
+    assert.equal(typeof m.expected.net, 'number');
+    assert.equal(typeof m.cashEnd, 'number');
+  }
+  assert.ok(f.basis.collectionRate >= 0 && f.basis.collectionRate <= 1);
+  assert.equal((await call('PUT', '/api/forecast/cash', { amount: 'abc' })).status, 422);
+});
+
+test('advisor: says it is off when no API key is set', async () => {
+  const s = (await call('GET', '/api/advisor/status')).body;
+  assert.equal(typeof s.enabled, 'boolean');
+  if (!s.enabled) assert.equal((await call('POST', '/api/advisor', { question: 'How is cash?' })).status, 503);
+  assert.equal((await call('POST', '/api/advisor', { question: '' })).status, s.enabled ? 422 : 503);
+});
