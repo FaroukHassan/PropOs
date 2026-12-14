@@ -305,3 +305,5 @@ router.get('/reports/owner-statement', ah(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.rentCollection = rentCollection;
+module.exports.holidayStats = holidayStats;
