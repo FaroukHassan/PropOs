@@ -31,6 +31,7 @@ import LeasingPage from './pages/LeasingPage';
 import InvoicesPage from './pages/InvoicesPage';
 import MarketingPage from './pages/MarketingPage';
 import MarketPage from './pages/MarketPage';
+import InsightsPage from './pages/InsightsPage';
 
 const NAV = [
   ['Overview', [['/dashboard', '◧', 'Dashboard']]],
@@ -38,7 +39,7 @@ const NAV = [
   ['Leasing', [['/leasing', '◆', 'Leasing deals'], ['/market', '⌖', 'Dubai market']]],
   ['Marketing', [['/marketing', '▶', 'Media library']]],
   ['People', [['/tenants', '☺', 'Tenants'], ['/landlords', '⚿', 'Landlords & owners']]],
-  ['Money', [['/rent', '✓', 'Rent collection'], ['/ledger', '≡', 'Income & expenses'], ['/invoices', '▤', 'Invoices'], ['/cheques', '✎', 'Cheques'], ['/reports', '◔', 'Reports']]],
+  ['Money', [['/rent', '✓', 'Rent collection'], ['/ledger', '≡', 'Income & expenses'], ['/invoices', '▤', 'Invoices'], ['/cheques', '✎', 'Cheques'], ['/reports', '◔', 'Reports'], ['/insights', '✦', 'Financial insights']]],
   ['Operations', [['/maintenance', '⚒', 'Maintenance'], ['/import', '⇪', 'Import from sheets'], ['/settings', '⚙', 'Settings']]],
 ];
 const TITLES = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([to, , label]) => [to, t(label)])));
@@ -128,6 +129,7 @@ function Shell() {
             <Route path="/market" element={<MarketPage />} />
             <Route path="/cheques" element={<ChequesPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/insights" element={<InsightsPage />} />
             <Route path="/maintenance" element={<MaintenancePage />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/settings" element={<SettingsPage />} />

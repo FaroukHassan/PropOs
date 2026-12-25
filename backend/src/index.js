@@ -56,6 +56,7 @@ api.use('/photos', photos.router);
 api.use('/marketing', require('./routes/marketing'));
 api.use('/market', require('./routes/market'));
 api.use('/targets', require('./routes/targets'));
+api.use('/reports/insights', require('./routes/insights')); // Financial insights (Reports access)
 api.use('/', require('./routes/reports'));
 app.use('/api', api);
 
