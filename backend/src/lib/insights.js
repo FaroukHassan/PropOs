@@ -150,6 +150,75 @@ function priceAdvice(space, peers = {}) {
   return null;
 }
 
+
+// ─── Cash decisions ─────────────────────────────────────────────────────────
+// Free cash: what can leave the bank on a date and still keep every later balance above the buffer.
+// events must already carry the running balance (from runningBalance). Returns one figure per date asked.
+function freeCashOn(events, dates, { opening = 0, buffer = 0 } = {}) {
+  return dates.map(date => {
+    const later = events.filter(e => e.date >= date);
+    const before = events.filter(e => e.date < date);
+    const start = before.length ? before[before.length - 1].balance : opening;
+    const low = Math.min(start, ...later.map(e => e.balance));
+    return { date, free: round(low - buffer) };
+  });
+}
+
+// Can we pay `amount` on `date`? Re-runs the forecast with that payment in it.
+function affordability(events, { amount, date, opening = 0, buffer = 0 }) {
+  const run = runningBalance([...events.map(e => ({ ...e })), { date, amount: -Math.abs(amount), kind: 'PLANNED', label: 'Planned payment' }], opening);
+  const after = run.events.filter(e => e.date >= date);
+  const low = after.reduce((m, e) => (e.balance < m.balance ? e : m), after[0] || { balance: opening, date });
+  const ok = low.balance >= buffer;
+  return { ok, lowest: round(low.balance), lowestDate: low.date, shortBy: ok ? 0 : round(buffer - low.balance) };
+}
+
+// Ways to close a cash gap before a date: collect from tenants who owe (likeliest first), then postpone landlord cheques.
+//   gap: amount needed; owed: [{ tenant, outstanding, score }]; cheques: [{ number, party, amount, date }] due on/before the gap date
+function gapClosers(gap, owed = [], cheques = []) {
+  const chase = [], postpone = [];
+  let left = gap;
+  // low-risk tenants first: they are the ones who will actually pay this week
+  for (const r of [...owed].sort((a, b) => a.score - b.score || b.outstanding - a.outstanding)) {
+    if (left <= 0) break;
+    chase.push({ ...r, covers: round(Math.min(left, r.outstanding)) });
+    left -= r.outstanding;
+  }
+  let left2 = gap;
+  for (const c of [...cheques].sort((a, b) => b.date - a.date)) { // the latest cheque is the easiest to move
+    if (left2 <= 0) break;
+    postpone.push(c);
+    left2 -= c.amount;
+  }
+  return { chase, chaseCovers: round(Math.min(gap, gap - Math.max(left, 0))), postpone, postponeCovers: round(Math.min(gap, gap - Math.max(left2, 0))) };
+}
+
+// ─── Landlord renewals ──────────────────────────────────────────────────────
+// Renew, negotiate or leave, from the last 12 months of a leased flat.
+//   income: rent etc. collected; running: costs other than landlord rent; landlordRent: yearly rent now
+//   targetMargin: share of income we want to keep (default 15%)
+function renewalAdvice({ income = 0, running = 0, landlordRent = 0, targetMargin = 0.15 }) {
+  const net = income - running - landlordRent;
+  const margin = income > 0 ? net / income : null;
+  const maxRent = Math.max(0, income * (1 - targetMargin) - running); // the most we can pay and still keep the margin
+  let advice;
+  if (!income) advice = 'NO_DATA';
+  else if (net < 0) advice = maxRent > 0 ? 'NEGOTIATE_OR_EXIT' : 'EXIT';
+  else if (margin < targetMargin) advice = 'NEGOTIATE';
+  else advice = 'RENEW';
+  return { advice, net: round(net), margin, maxRent: round50(maxRent), cutNeeded: round50(Math.max(0, landlordRent - maxRent)) };
+}
+
+// ─── Tenant churn ───────────────────────────────────────────────────────────
+// From ended tenancies: average stay, and move-outs a month over the window
+function churnStats({ ended = [], active = 0, months = 6 }) {
+  const stays = ended.filter(l => l.startDate && l.endDate).map(l => (l.endDate - l.startDate) / (30.44 * DAY));
+  const avgStay = stays.length ? stays.reduce((a, b) => a + b, 0) / stays.length : null;
+  const perMonth = ended.length / months;
+  const rate = active > 0 ? perMonth / active : 0;
+  return { avgStayMonths: avgStay === null ? null : Math.round(avgStay * 10) / 10, moveOutsPerMonth: Math.round(perMonth * 10) / 10, monthlyChurn: rate, expectedNext3: Math.round(perMonth * 3) };
+}
+
 const daysBetween = (a, b) => Math.max(0, Math.floor((b - a) / DAY));
 
-module.exports = { RECURRING_EXPENSES, OTHER_INCOME, runningBalance, shortfalls, riskScore, newUnitVerdict, priceAdvice, round, round50, clamp, daysBetween };
+module.exports = { RECURRING_EXPENSES, OTHER_INCOME, runningBalance, shortfalls, riskScore, newUnitVerdict, priceAdvice, freeCashOn, affordability, gapClosers, renewalAdvice, churnStats, round, round50, clamp, daysBetween };
