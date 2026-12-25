@@ -347,6 +347,15 @@ async function decisions(orgId, q = {}, opts = {}) {
   if (raise.length) items.push({ level: 'info', code: 'RAISE_PRICES', tab: 'pricing', values: { count: raise.length, amount: round(sum(raise, r => r.advice.suggested - (r.leaseRent || r.monthlyRate))) } });
   for (const u of results.filter(r => r.net < 0).slice(0, 3)) items.push({ level: 'warn', code: 'UNIT_LOSING', tab: 'pricing', values: { unit: u.unit, amount: -u.net } });
   if (cash.estimatedLandlordUnits.length) items.push({ level: 'info', code: 'ENTER_CHEQUES', tab: 'cash', values: { count: cash.estimatedLandlordUnits.length, units: cash.estimatedLandlordUnits.slice(0, 4) } });
+  try {
+    const [ren, hl] = await Promise.all([renewals(orgId, q), health(orgId, q)]);
+    if (ren.totals.ending) items.push({ level: ren.totals.owedByLeaving ? 'warn' : 'info', code: 'TENANCIES_ENDING', tab: 'renewals', values: { count: ren.totals.ending, amount: ren.totals.rentAtRisk, owed: ren.totals.owedByLeaving } });
+    if (ren.totals.exit) items.push({ level: 'warn', code: 'LANDLORD_EXIT', tab: 'renewals', values: { count: ren.totals.exit, units: ren.landlords.filter(l => l.advice.includes('EXIT')).slice(0, 3).map(l => l.unit) } });
+    if (ren.totals.negotiate) items.push({ level: 'info', code: 'LANDLORD_NEGOTIATE', tab: 'renewals', values: { count: ren.totals.negotiate } });
+    const bad = hl.checks.find(c => c.code === 'RENT_UNLINKED');
+    if (bad.items.length) items.push({ level: 'warn', code: 'FIX_DATA', tab: 'health', values: { count: bad.items.length, amount: bad.amount, issues: hl.issues } });
+    else if (hl.issues) items.push({ level: 'info', code: 'DATA_ISSUES', tab: 'health', values: { issues: hl.issues } });
+  } catch (e) { /* the core decisions still show if an extra check fails */ }
   const order = { danger: 0, warn: 1, info: 2, ok: 3 };
   items.sort((a, b) => order[a.level] - order[b.level]);
   return {
@@ -357,6 +366,184 @@ async function decisions(orgId, q = {}, opts = {}) {
       collectionRate: cash.collectionRate,
     },
   };
+}
+
+
+// ─── Cash decisions: free cash, "can we pay X on date Y?", how to close a gap ─
+async function cashDecisions(orgId, q = {}, o = {}) {
+  const cash = await forecast(orgId, q, o);
+  const recurringMonthly = sum(Object.values(cash.averages.expenses), v => v);
+  // safety buffer: what the user set, else one month of running costs
+  const buffer = o.buffer ?? round(recurringMonthly);
+  const known = cash.opening !== null;
+  const opening = cash.opening ?? 0;
+  const starts = [cash.asOf, ...cash.months.slice(1).map(m => monthRange(m.month).start)];
+  const free = I.freeCashOn(cash.events, starts, { opening, buffer });
+  const out = {
+    asOf: cash.asOf, opening: cash.opening, buffer, bufferIsDefault: o.buffer === null || o.buffer === undefined,
+    // without a bank balance the figures are relative: the balance needed today to keep the buffer all the way
+    requiredBalance: known ? null : round(buffer - cash.lowest),
+    freeNow: known ? free[0].free : null,
+    freeByMonth: known ? free.map((f, i) => ({ month: i === 0 ? monthKey(cash.asOf) : cash.months[i].month, from: f.date, free: f.free })) : [],
+    lowest: cash.lowest, lowestDate: cash.lowestDate,
+  };
+  if (o.amount) {
+    const date = o.date ? startOfDay(new Date(o.date)) : cash.asOf;
+    out.check = { amount: o.amount, date, ...I.affordability(cash.events, { amount: o.amount, date, opening, buffer }), relative: !known };
+  }
+  // the first point where the balance drops under the buffer, and how to fix it
+  const firstGap = known ? cash.events.find(e => e.balance < buffer) : null;
+  if (firstGap) {
+    const gap = round(buffer - Math.min(...cash.events.filter(e => e.date >= firstGap.date).map(e => e.balance)));
+    const coll = await collections(orgId, q);
+    const cheques = cash.events.filter(e => e.kind === 'CHEQUE_OUT' && e.date <= cash.lowestDate).map(e => ({ number: e.number, party: e.party, unit: e.unit, amount: -e.amount, date: e.date }));
+    out.gap = { amount: gap, from: firstGap.date, ...I.gapClosers(gap, coll.rows.map(r => ({ tenant: r.tenant, unit: `${r.building} ${r.unit}${r.space ? ` ${r.space}` : ''}`, phone: r.phone, outstanding: r.outstanding, score: r.score })), cheques) };
+  }
+  return out;
+}
+
+// ─── Renewals and move-outs ─────────────────────────────────────────────────
+async function renewals(orgId, q = {}, { days = 90, margin = 0.15 } = {}) {
+  const today = startOfDay();
+  const until = addDays(today, days);
+  const scope = unitScope(q);
+  const sixAgo = monthRange(shiftKey(monthKey(today), -6)).start;
+  const yearAgo = monthRange(shiftKey(monthKey(today), -12)).start;
+  const [ending, ended, active, coll, units] = await Promise.all([
+    prisma.lease.findMany({
+      where: { orgId, ...scope, status: { in: ['ACTIVE', 'NOTICE'] }, OR: [{ status: 'NOTICE' }, { endDate: { lte: until } }] },
+      include: { tenant: true, space: true, unit: { include: { building: true } } }, orderBy: { endDate: 'asc' },
+    }),
+    prisma.lease.findMany({ where: { orgId, ...scope, status: 'ENDED', endDate: { gte: sixAgo, lt: today } }, select: { startDate: true, endDate: true } }),
+    prisma.lease.count({ where: { orgId, ...scope, status: { in: ['ACTIVE', 'NOTICE'] }, rentPeriod: 'MONTHLY' } }),
+    collections(orgId, q),
+    prisma.unit.findMany({ where: { orgId, ...unitWhere(q), active: true, arrangement: 'MASTER_LEASE', landlordRent: { gt: 0 } }, include: { building: true, cheques: { where: { direction: 'OUT' }, orderBy: { dueDate: 'desc' }, take: 1 } } }),
+  ]);
+  const riskBy = Object.fromEntries(coll.rows.map(r => [r.leaseId, r]));
+  const tenants = ending.map(l => {
+    const daysLeft = l.endDate ? I.daysBetween(today, l.endDate) : null;
+    const overdue = l.endDate && l.endDate < today;
+    const monthly = l.rentPeriod === 'YEARLY' ? l.rent / 12 : l.rent;
+    return {
+      leaseId: l.id, tenantId: l.tenantId, tenant: l.tenant.name, phone: l.tenant.phone, unit: unitLabel(l.unit), unitId: l.unitId, space: l.space?.code || null,
+      status: l.status, endDate: l.endDate, daysLeft: overdue ? -I.daysBetween(l.endDate, today) : daysLeft, monthlyRent: round(monthly),
+      owes: riskBy[l.id]?.outstanding || 0, risk: riskBy[l.id]?.level || 'LOW',
+      // ask about renewal early, chase anyone leaving with money owed, list the room before it empties
+      action: overdue ? 'END_OR_RENEW' : riskBy[l.id]?.outstanding ? 'COLLECT_BEFORE_LEAVING' : l.status === 'NOTICE' ? 'LIST_ROOM' : 'ASK_RENEWAL',
+    };
+  });
+
+  const ids = units.map(u => u.id);
+  const [grouped, firsts] = ids.length ? await Promise.all([
+    prisma.transaction.groupBy({ by: ['unitId', 'type', 'category'], where: { orgId, unitId: { in: ids }, date: { gte: yearAgo, lt: today } }, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ['unitId'], where: { orgId, unitId: { in: ids }, date: { gte: yearAgo, lt: today } }, _min: { date: true } }),
+  ]) : [[], []];
+  const firstBy = Object.fromEntries(firsts.map(f => [f.unitId, f._min.date]));
+  const landlords = units.map(u => {
+    const mine = grouped.filter(g => g.unitId === u.id);
+    const income = sum(mine.filter(g => g.type === 'INCOME' && !['DEPOSIT', 'DEAL_FUNDS_IN'].includes(g.category)), g => g._sum.amount);
+    const running = sum(mine.filter(g => g.type === 'EXPENSE' && !['RENT_PAID', 'DEPOSIT_REFUND', 'OWNER_PAYOUT', 'DEAL_FUNDS_OUT', 'SECURITY'].includes(g.category)), g => g._sum.amount);
+    const lastCheque = u.cheques[0]?.dueDate || null;
+    // a flat with less than a year of records: scale what it earned to a full year (needs at least 2 months)
+    const first = firstBy[u.id];
+    const monthsOfData = first ? Math.min(12, Math.max(1, Math.round((today - first) / (30.44 * 86400000)))) : 0;
+    const scale = monthsOfData >= 2 ? 12 / monthsOfData : 0;
+    const adv = monthsOfData >= 2 ? I.renewalAdvice({ income: income * scale, running: running * scale, landlordRent: u.landlordRent, targetMargin: margin }) : { advice: 'NO_DATA', net: null, margin: null, maxRent: null, cutNeeded: null };
+    return { unitId: u.id, unit: unitLabel(u), landlordRent: u.landlordRent, monthsOfData, income12: round(income * scale), running12: round(running * scale), lastChequeDate: lastCheque, monthsToEnd: lastCheque ? Math.max(0, Math.round((lastCheque - today) / (30.44 * 86400000))) : null, ...adv };
+  }).sort((a, b) => (a.lastChequeDate || new Date(8.64e15)) - (b.lastChequeDate || new Date(8.64e15)));
+
+  const churn = I.churnStats({ ended, active, months: 6 });
+  return {
+    asOf: today, days, margin, tenants, landlords, churn,
+    totals: {
+      ending: tenants.length, rentAtRisk: round(sum(tenants, t => t.monthlyRent)), owedByLeaving: round(sum(tenants, t => t.owes)),
+      exit: landlords.filter(l => ['EXIT', 'NEGOTIATE_OR_EXIT'].includes(l.advice)).length, negotiate: landlords.filter(l => l.advice === 'NEGOTIATE').length,
+    },
+  };
+}
+
+// ─── KPIs: month by month ───────────────────────────────────────────────────
+async function kpis(orgId, q = {}, { months = 12 } = {}) {
+  const keys = lastMonths(months);
+  const from = monthRange(keys[0]).start, to = monthRange(keys[keys.length - 1]).end;
+  const scope = unitScope(q);
+  const [tx, leases, spaces, collected] = await Promise.all([
+    prisma.transaction.findMany({ where: { orgId, ...scope, date: { gte: from, lt: to } }, select: { date: true, type: true, category: true, amount: true, unitId: true } }),
+    prisma.lease.findMany({ where: { orgId, ...scope, spaceId: { not: null }, startDate: { lt: to }, OR: [{ endDate: null }, { endDate: { gte: from } }] }, select: { startDate: true, endDate: true, status: true, rent: true, rentChanges: true } }),
+    prisma.space.count({ where: { orgId, unit: { active: true, ...unitWhere(q) } } }),
+    Promise.all(keys.map(k => rentCollection(orgId, k, q))),
+  ]);
+  const passThrough = ['DEAL_FUNDS_IN', 'DEAL_FUNDS_OUT', 'DEPOSIT', 'DEPOSIT_REFUND'];
+  const rows = keys.map((key, i) => {
+    const { start, end } = monthRange(key);
+    const mid = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 15));
+    const mine = tx.filter(t => t.date >= start && t.date < end && !passThrough.includes(t.category));
+    const income = sum(mine.filter(t => t.type === 'INCOME')), expenses = sum(mine.filter(t => t.type === 'EXPENSE'));
+    const live = leases.filter(l => l.startDate <= mid && (!l.endDate || l.endDate >= mid) && !(l.status === 'ENDED' && !l.endDate));
+    const due = sum(collected[i], r => r.due), got = sum(collected[i], r => Math.min(r.collected, r.due));
+    return {
+      month: key, income: round(income), expenses: round(expenses), net: round(income - expenses), margin: income ? (income - expenses) / income : null,
+      rentDue: round(due), rentCollected: round(got), collectionRate: due ? got / due : null,
+      occupiedRooms: live.length, occupancy: spaces ? Math.min(1, live.length / spaces) : null,
+      avgRent: live.length ? round(sum(live, l => rentFor(l, key)) / live.length) : null,
+      netPerRoom: spaces ? round((income - expenses) / spaces) : null,
+      moveIns: leases.filter(l => l.startDate >= start && l.startDate < end).length,
+      moveOuts: leases.filter(l => l.endDate && l.endDate >= start && l.endDate < end && l.status === 'ENDED').length,
+    };
+  });
+  // skip the empty months before the business has any records
+  const firstUsed = rows.findIndex(r => r.income || r.expenses || r.rentDue || r.occupiedRooms);
+  if (firstUsed > 0) rows.splice(0, firstUsed);
+  // the last 3 finished months against the 3 before them
+  const done = rows.slice(0, -1);
+  const avg = (arr, f) => { const v = arr.map(f).filter(x => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const recent = done.slice(-3), before = done.slice(-6, -3);
+  const compare = ['net', 'margin', 'collectionRate', 'occupancy', 'avgRent', 'netPerRoom'].reduce((o, k) => ({ ...o, [k]: { now: avg(recent, r => r[k]), before: avg(before, r => r[k]) } }), {});
+  // best and worst flats over the whole window
+  const byUnit = {};
+  for (const t of tx.filter(t => t.unitId && !passThrough.includes(t.category))) byUnit[t.unitId] = (byUnit[t.unitId] || 0) + (t.type === 'INCOME' ? t.amount : -t.amount);
+  const units = await prisma.unit.findMany({ where: { id: { in: Object.keys(byUnit) } }, include: { building: true } });
+  const ranking = units.map(u => ({ unitId: u.id, unit: unitLabel(u), net: round(byUnit[u.id]), perMonth: round(byUnit[u.id] / months) })).sort((a, b) => b.net - a.net);
+  return { months: rows, compare, ranking, rooms: spaces };
+}
+
+// ─── Data health: records that make the numbers wrong ───────────────────────
+async function health(orgId, q = {}) {
+  const today = startOfDay();
+  const scope = unitScope(q);
+  const sixAgo = monthRange(shiftKey(monthKey(today), -6)).start;
+  const ninetyAgo = addDays(today, -90);
+  const [rentTx, staleLeases, spaces, masterUnits, futureCheques, recentTx, noPhone, lateCheques] = await Promise.all([
+    prisma.transaction.findMany({ where: { orgId, ...scope, type: 'INCOME', category: 'RENT', date: { gte: sixAgo }, OR: [{ leaseId: null }, { periodMonth: null }] }, include: { unit: { include: { building: true } } }, orderBy: { date: 'desc' } }),
+    prisma.lease.findMany({ where: { orgId, ...scope, status: { in: ['ACTIVE', 'NOTICE'] }, endDate: { lt: today } }, include: { tenant: true, space: true, unit: { include: { building: true } } } }),
+    prisma.space.findMany({ where: { orgId, unit: { active: true, ...unitWhere(q) } }, include: { unit: { include: { building: true } }, leases: { where: { status: { in: ['ACTIVE', 'NOTICE'] } }, select: { id: true, tenant: { select: { name: true } } } } } }),
+    prisma.unit.findMany({ where: { orgId, ...unitWhere(q), active: true, arrangement: 'MASTER_LEASE', landlordRent: { gt: 0 } }, include: { building: true } }),
+    prisma.cheque.findMany({ where: { orgId, ...scope, direction: 'OUT', status: { in: ['PENDING', 'POSTPONED'] }, dueDate: { gte: addDays(today, -31) } }, select: { unitId: true } }),
+    prisma.transaction.findMany({ where: { orgId, ...scope, date: { gte: ninetyAgo } }, include: { unit: { include: { building: true } } }, orderBy: { date: 'asc' } }),
+    prisma.tenant.findMany({ where: { orgId, OR: [{ phone: null }, { phone: '' }], leases: { some: { status: { in: ['ACTIVE', 'NOTICE'] }, ...scope } } }, select: { id: true, name: true } }),
+    prisma.cheque.findMany({ where: { orgId, ...scope, direction: 'OUT', status: 'PENDING', dueDate: { lt: today } }, include: { unit: { include: { building: true } } }, orderBy: { dueDate: 'asc' } }),
+  ]);
+  const withCheques = new Set(futureCheques.map(c => c.unitId));
+  // same flat, same category and amount within 3 days
+  const dupes = [];
+  for (let i = 0; i < recentTx.length; i++) for (let j = i + 1; j < recentTx.length; j++) {
+    const a = recentTx[i], b = recentTx[j];
+    if ((b.date - a.date) > 3 * 86400000) break;
+    if (a.unitId && a.unitId === b.unitId && a.type === b.type && a.category === b.category && a.amount === b.amount && (a.leaseId || null) === (b.leaseId || null) && (a.periodMonth || null) === (b.periodMonth || null)) {
+      dupes.push({ ids: [a.id, b.id], date: a.date, amount: a.amount, category: a.category, unit: unitLabel(a.unit), descriptions: [a.description, b.description] });
+    }
+  }
+  const checks = [
+    { code: 'RENT_UNLINKED', level: 'danger', items: rentTx.map(t => ({ id: t.id, date: t.date, amount: t.amount, description: t.description, unit: unitLabel(t.unit), unitId: t.unitId, missing: [!t.leaseId && 'lease', !t.periodMonth && 'month'].filter(Boolean) })), amount: round(sum(rentTx)) },
+    { code: 'LEASE_PAST_END', level: 'warn', items: staleLeases.map(l => ({ id: l.id, tenant: l.tenant.name, unit: unitLabel(l.unit), unitId: l.unitId, space: l.space?.code || null, endDate: l.endDate })) },
+    { code: 'ROOM_STATUS_MISMATCH', level: 'warn', items: spaces.filter(s => (s.status === 'OCCUPIED' && !s.leases.length) || (['AVAILABLE', 'NOT_READY'].includes(s.status) && s.leases.length)).map(s => ({ id: s.id, unit: unitLabel(s.unit), unitId: s.unitId, space: s.code, status: s.status, tenant: s.leases[0]?.tenant.name || null })) },
+    { code: 'NO_LANDLORD_CHEQUES', level: 'warn', items: masterUnits.filter(u => !withCheques.has(u.id)).map(u => ({ id: u.id, unit: unitLabel(u), unitId: u.id, landlordRent: u.landlordRent })) },
+    { code: 'CHEQUE_PAST_DUE', level: 'danger', items: lateCheques.map(c => ({ id: c.id, number: c.number, party: c.partyName, amount: c.amount, dueDate: c.dueDate, unit: unitLabel(c.unit) })), amount: round(sum(lateCheques)) },
+    { code: 'POSSIBLE_DUPLICATE', level: 'warn', items: dupes, amount: round(sum(dupes)) },
+    { code: 'TENANT_NO_PHONE', level: 'info', items: noPhone.map(t => ({ id: t.id, tenant: t.name })) },
+  ];
+  const issues = sum(checks, c => c.items.length);
+  return { asOf: today, checks, issues, clean: checks.filter(c => !c.items.length).length, total: checks.length };
 }
 
 // ─── Routes ─────────────────────────────────────────────────────────────────
@@ -372,10 +559,26 @@ router.get('/decisions', ah(async (req, res) => res.json(await decisions(req.use
 router.get('/cashflow', ah(async (req, res) => res.json(await forecast(req.user.orgId, req.query, opts(req.query)))));
 router.get('/collections', ah(async (req, res) => res.json(await collections(req.user.orgId, req.query))));
 router.get('/pricing', ah(async (req, res) => res.json(await pricing(req.user.orgId, req.query))));
+router.get('/cash-decisions', ah(async (req, res) => {
+  const o = opts(req.query);
+  res.json(await cashDecisions(req.user.orgId, req.query, { ...o, buffer: num(req.query.buffer), amount: num(req.query.amount), date: req.query.date || null }));
+}));
+router.get('/renewals', ah(async (req, res) => res.json(await renewals(req.user.orgId, req.query, { days: Math.min(365, Math.max(7, parseInt(req.query.days, 10) || 90)), margin: num(req.query.margin) ?? 0.15 }))));
+router.get('/kpis', ah(async (req, res) => res.json(await kpis(req.user.orgId, req.query, { months: Math.min(24, Math.max(3, parseInt(req.query.months, 10) || 12)) }))));
+router.get('/health', ah(async (req, res) => res.json(await health(req.user.orgId, req.query))));
 router.get('/benchmarks', ah(async (req, res) => res.json(await benchmarks(req.user.orgId))));
 router.get('/new-unit', ah(async (req, res) => {
   const bench = await benchmarks(req.user.orgId);
-  res.json({ ...I.newUnitVerdict(req.query, bench), benchmarks: bench });
+  const result = I.newUnitVerdict(req.query, bench);
+  // with a bank balance: can the company pay the upfront cash on the start date and keep its buffer?
+  let cash = null;
+  if (num(req.query.opening) !== null && result.cashUpfront > 0 && result.verdict !== 'INCOMPLETE') {
+    const d = await cashDecisions(req.user.orgId, {}, { months: 6, opening: num(req.query.opening), rate: null, buffer: num(req.query.buffer), amount: result.cashUpfront, date: req.query.startDate || null });
+    cash = { ...d.check, buffer: d.buffer, freeByMonth: d.freeByMonth };
+    // when could we afford it?
+    cash.firstAffordable = (d.freeByMonth.find(m => m.free >= result.cashUpfront) || {}).from || null;
+  }
+  res.json({ ...result, cash, benchmarks: bench });
 }));
 
 module.exports = router;

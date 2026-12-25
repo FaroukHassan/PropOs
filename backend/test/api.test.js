@@ -436,6 +436,27 @@ test('tenant file: extra contact details, ID and passport uploads', async () => 
   assert.equal((await call('DELETE', `/api/tenant-documents/${up.body.id}`)).status, 204);
 });
 
+test('tenancy contract upload: linked to the tenancy, listed in the tenant file and on the apartment', async () => {
+  const lease = (await call('GET', '/api/leases?active=1')).body.find(l => l.spaceId);
+  const pdf = `data:application/pdf;base64,${Buffer.from('%PDF-1.4\n% test contract\n').toString('base64')}`;
+  assert.equal((await call('POST', '/api/tenant-documents', { tenantId: lease.tenantId, kind: 'TENANCY_CONTRACT', data: pdf })).status, 422, 'a contract needs its tenancy');
+  const other = (await call('GET', '/api/leases?active=1')).body.find(l => l.tenantId !== lease.tenantId);
+  assert.equal((await call('POST', '/api/tenant-documents', { tenantId: lease.tenantId, leaseId: other.id, kind: 'TENANCY_CONTRACT', data: pdf })).status, 422, 'tenancy of another tenant');
+  // from the apartment page: only the tenancy is sent; tenant and apartment come from it
+  const up = await call('POST', '/api/tenant-documents', { leaseId: lease.id, kind: 'TENANCY_CONTRACT', fileName: 'ejari.pdf', data: pdf, number: 'EJ-123' });
+  assert.equal(up.status, 201, JSON.stringify(up.body));
+  assert.equal(up.body.tenantId, lease.tenantId);
+  assert.equal(up.body.unitId, lease.unitId);
+  assert.equal(up.body.lease.id, lease.id);
+  assert.equal(up.body.mime, 'application/pdf');
+  const inFile = (await call('GET', `/api/tenant-documents?tenantId=${lease.tenantId}`)).body;
+  assert.ok(inFile.some(d => d.id === up.body.id));
+  const onUnit = (await call('GET', `/api/tenant-documents?unitId=${lease.unitId}`)).body;
+  assert.ok(onUnit.some(d => d.id === up.body.id && d.tenant.id === lease.tenantId));
+  assert.equal((await call('GET', '/api/tenant-documents')).status, 422);
+  assert.equal((await call('DELETE', `/api/tenant-documents/${up.body.id}`)).status, 204);
+});
+
 test('contracts: draw up, sign in the office and online, download, lock after signing', async () => {
   const lease = (await call('GET', '/api/leases?active=1')).body.find(l => l.spaceId);
   const c = await call('POST', '/api/contracts', { leaseId: lease.id, noticeDays: 30, specialTerms: 'Parking not included.' });

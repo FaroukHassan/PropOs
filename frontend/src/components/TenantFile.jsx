@@ -1,4 +1,5 @@
-// frontend/src/components/TenantFile.jsx — documents (ID, passport…) and sub-lease contracts in a tenant's file
+// frontend/src/components/TenantFile.jsx — documents (tenancy contracts, ID, passport…) and sub-lease contracts in a tenant's file;
+// UnitDocuments shows the same files on an apartment's page
 import { useState } from 'react';
 import { t } from '../lib/i18n';
 import { useApi } from '../lib/hooks';
@@ -11,73 +12,124 @@ import SignaturePad from './SignaturePad';
 
 const kb = n => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
+// "920 · P3 · 1 Jan 2027 – 28 Feb 2027"
+export const leaseLabel = l => (l ? [l.unit?.number, l.space?.code, `${date(l.startDate)} – ${l.endDate ? date(l.endDate) : t('open-ended')}`].filter(Boolean).join(' · ') : '');
+
+function DocRow({ d, showTenant, onDeleted }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const soon = d.expiresAt && new Date(d.expiresAt) < new Date(Date.now() + 30 * 864e5);
+  return (
+    <div className="list-item">
+      <div>
+        <div className="bold">
+          {L.docKind[d.kind]}{d.number && <span className="muted"> · <bdi dir="ltr">{d.number}</bdi></span>}
+          {showTenant && d.tenant && <span className="muted"> · {d.tenant.name}</span>}
+        </div>
+        {d.lease && <div className="small">{t("Tenancy")}: {leaseLabel(d.lease)}</div>}
+        <div className="tiny faint">{d.fileName} · {kb(d.size)}{d.expiresAt && <> · <span className={soon ? 'text-red' : ''}>{t("expires")} {date(d.expiresAt)}</span></>}{d.uploadedBy && <> · {t("uploaded by {0}", [d.uploadedBy])}</>}</div>
+      </div>
+      <div className="row">
+        <button className="btn btn-sm" onClick={() => openFile(`/tenant-documents/${d.id}/file`, d.fileName).catch(e => toast(e.message, 'error'))}>{t("View")}</button>
+        {can.write && <button className="btn btn-sm btn-ghost" aria-label={t("Delete")} onClick={async () => {
+          if (!confirm(t("Delete this document?"))) return;
+          await api.del(`/tenant-documents/${d.id}`); onDeleted();
+        }}>✕</button>}
+      </div>
+    </div>
+  );
+}
+
 export function TenantDocuments({ tenant, onChanged }) {
   const { can } = useAuth();
   const toast = useToast();
   const { data: docs, refetch } = useApi(`/tenant-documents?tenantId=${tenant.id}`);
-  const [adding, setAdding] = useState(false);
-  const soon = d => d.expiresAt && new Date(d.expiresAt) < new Date(Date.now() + 30 * 864e5);
+  const [adding, setAdding] = useState(null);
+  const leases = (tenant.leases || []).map(l => ({ ...l, tenant: l.tenant || { id: tenant.id, name: tenant.name } }));
 
   return (
     <>
       <div className="section-title row" style={{ justifyContent: 'space-between' }}>
-        <span>{t("ID and documents")}</span>
-        {can.write && <button className="btn btn-sm" onClick={() => setAdding(true)}>{t("+ Upload")}</button>}
+        <span>{t("Documents & tenancy contracts")}</span>
+        {can.write && <div className="row">
+          {leases.length > 0 && <button className="btn btn-sm" onClick={() => setAdding('TENANCY_CONTRACT')}>{t("+ Tenancy contract")}</button>}
+          <button className="btn btn-sm" onClick={() => setAdding('EMIRATES_ID')}>{t("+ Upload")}</button>
+        </div>}
       </div>
-      {docs && docs.length === 0 && <p className="small muted">{t("No ID or passport uploaded yet.")}</p>}
-      {(docs || []).map(d => (
-        <div key={d.id} className="list-item">
-          <div>
-            <div className="bold">{L.docKind[d.kind]}{d.number && <span className="muted"> · <bdi dir="ltr">{d.number}</bdi></span>}</div>
-            <div className="tiny faint">{d.fileName} · {kb(d.size)}{d.expiresAt && <> · <span className={soon(d) ? 'text-red' : ''}>{t("expires")} {date(d.expiresAt)}</span></>}</div>
-          </div>
-          <div className="row">
-            <button className="btn btn-sm" onClick={() => openFile(`/tenant-documents/${d.id}/file`, d.fileName).catch(e => toast(e.message, 'error'))}>{t("View")}</button>
-            {can.write && <button className="btn btn-sm btn-ghost" aria-label={t("Delete")} onClick={async () => {
-              if (!confirm(t("Delete this document?"))) return;
-              await api.del(`/tenant-documents/${d.id}`); refetch();
-            }}>✕</button>}
-          </div>
-        </div>
-      ))}
-      {adding && <UploadDocModal tenant={tenant} onClose={() => setAdding(false)} onDone={() => { setAdding(false); refetch(); onChanged?.(); toast(t("Uploaded")); }} />}
+      {docs && docs.length === 0 && <p className="small muted">{t("No documents uploaded yet.")}</p>}
+      {(docs || []).map(d => <DocRow key={d.id} d={d} onDeleted={refetch} />)}
+      {adding && <UploadDocModal tenantId={tenant.id} leases={leases} defaultKind={adding} onClose={() => setAdding(null)} onDone={() => { setAdding(null); refetch(); onChanged?.(); toast(t("Uploaded")); }} />}
     </>
   );
 }
 
-function UploadDocModal({ tenant, onClose, onDone }) {
-  const [kind, setKind] = useState('EMIRATES_ID');
+// On an apartment's page: every tenancy contract and document filed against its tenancies
+export function UnitDocuments({ unit }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const { data: docs, refetch } = useApi(`/tenant-documents?unitId=${unit.id}`);
+  const [adding, setAdding] = useState(false);
+  const leases = unit.leases || [];
+  return (
+    <>
+      <div className="card-head">
+        <div className="card-title">{t("Contracts & documents")}</div>
+        {can.write && leases.length > 0 && <button className="btn btn-sm" onClick={() => setAdding(true)}>{t("+ Upload contract")}</button>}
+      </div>
+      {docs && docs.length === 0 && <p className="small muted">{leases.length ? t("No contract uploaded yet. Upload the signed tenancy or Ejari contract (PDF or photo) and link it to the tenancy.") : t("Add a tenancy first, then upload its contract.")}</p>}
+      {(docs || []).map(d => <DocRow key={d.id} d={d} showTenant onDeleted={refetch} />)}
+      {adding && <UploadDocModal leases={leases} defaultKind="TENANCY_CONTRACT" onClose={() => setAdding(false)} onDone={() => { setAdding(false); refetch(); toast(t("Uploaded")); }} />}
+    </>
+  );
+}
+
+// tenantId: when uploading from a tenant's file. leases: tenancies a contract can be linked to (each with .tenant)
+function UploadDocModal({ tenantId, leases = [], defaultKind = 'EMIRATES_ID', onClose, onDone }) {
+  const [kind, setKind] = useState(defaultKind);
+  const [leaseId, setLeaseId] = useState(() => (leases.find(l => l.status !== 'ENDED') || leases[0])?.id || '');
   const [file, setFile] = useState(null);
   const [number, setNumber] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const contract = kind === 'TENANCY_CONTRACT';
+  const kinds = Object.entries(L.docKind).filter(([k]) => tenantId || k === 'TENANCY_CONTRACT');
   const save = async () => {
+    if (contract && !leaseId) return setError(t("Choose the tenancy this contract is for"));
     if (!file) return setError(t("Choose a photo or PDF"));
     if (file.size > 8 * 1024 * 1024) return setError(t("The file is larger than 8 MB"));
     setBusy(true); setError(null);
     try {
-      await api.post('/tenant-documents', { tenantId: tenant.id, kind, fileName: file.name, data: await fileToBase64(file), number: number || null, expiresAt: expiresAt || null });
+      await api.post('/tenant-documents', {
+        tenantId: tenantId || undefined, leaseId: contract || (!tenantId && leaseId) ? leaseId : undefined,
+        kind, fileName: file.name, data: await fileToBase64(file), number: number || null, expiresAt: expiresAt || null,
+      });
       onDone();
     } catch (e) { setError(e.message); setBusy(false); }
   };
   return (
-    <Modal title={t("Upload ID or passport")} onClose={onClose}
+    <Modal title={contract ? t("Upload tenancy contract") : t("Upload a document")} onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? t("Uploading…") : t("Upload")}</button></>}>
       {error && <div className="alert alert-error">{error}</div>}
       <div className="field-grid">
         <Field label={t("Document")}>
           <select className="input" value={kind} onChange={e => setKind(e.target.value)}>
-            {Object.entries(L.docKind).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {kinds.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
+        {contract && <Field label={t("Tenancy")}>
+          <select className="input" value={leaseId} onChange={e => setLeaseId(e.target.value)}>
+            {!leaseId && <option value="">{t("Choose…")}</option>}
+            {leases.map(l => <option key={l.id} value={l.id}>{tenantId ? '' : `${l.tenant?.name || ''} · `}{leaseLabel(l)}</option>)}
+          </select>
+        </Field>}
         <Field label={t("File (photo or PDF)")}>
           <input className="input" type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setFile(e.target.files[0] || null)} />
         </Field>
-        <Field label={t("Document number")}><input className="input" value={number} onChange={e => setNumber(e.target.value)} dir="ltr" /></Field>
-        <Field label={t("Expiry date")}><input className="input" type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)} /></Field>
+        <Field label={contract ? t("Ejari / contract number") : t("Document number")}><input className="input" value={number} onChange={e => setNumber(e.target.value)} dir="ltr" /></Field>
+        <Field label={contract ? t("Contract ends") : t("Expiry date")}><input className="input" type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)} /></Field>
       </div>
-      <p className="tiny faint">{t("Photos from the phone camera work. Max 8 MB.")}</p>
+      <p className="tiny faint">{contract ? t("The contract shows in the tenant's file and on the apartment page. Unsigned drafts are fine; upload the signed copy when you have it.") : t("Photos from the phone camera work. Max 8 MB.")}</p>
     </Modal>
   );
 }
