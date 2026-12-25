@@ -1344,5 +1344,22 @@ export default {
  "Fees: agency, Ejari, DEWA connection": "الرسوم: الوكالة، إيجاري، توصيل ديوا",
  "Security deposit to landlord (refundable)": "تأمين للمالك (مسترد)",
  "Months to fill it": "أشهر حتى الامتلاء",
- "Financial insights": "الذكاء المالي"
+ "Financial insights": "الذكاء المالي",
+ // Tenancy contract uploads
+ "Tenancy contract": "عقد إيجار",
+ "open-ended": "مفتوح",
+ "uploaded by {0}": "رفعه {0}",
+ "Documents & tenancy contracts": "المستندات وعقود الإيجار",
+ "+ Tenancy contract": "+ عقد إيجار",
+ "No documents uploaded yet.": "لا توجد مستندات مرفوعة بعد.",
+ "Contracts & documents": "العقود والمستندات",
+ "+ Upload contract": "+ رفع عقد",
+ "No contract uploaded yet. Upload the signed tenancy or Ejari contract (PDF or photo) and link it to the tenancy.": "لا يوجد عقد مرفوع بعد. ارفع عقد الإيجار أو عقد إيجاري الموقّع (PDF أو صورة) واربطه بعقد الإيجار على السيستم.",
+ "Add a tenancy first, then upload its contract.": "أضف عقد الإيجار أولاً، ثم ارفع ملف العقد.",
+ "Choose the tenancy this contract is for": "اختر عقد الإيجار الخاص بهذا الملف",
+ "Upload tenancy contract": "رفع عقد إيجار",
+ "Upload a document": "رفع مستند",
+ "Ejari / contract number": "رقم إيجاري / رقم العقد",
+ "Contract ends": "تاريخ انتهاء العقد",
+ "The contract shows in the tenant's file and on the apartment page. Unsigned drafts are fine; upload the signed copy when you have it.": "العقد يظهر في ملف المستأجر وفي صفحة الشقة. يمكن رفع نسخة غير موقّعة الآن، ثم رفع النسخة الموقّعة لاحقاً."
 };

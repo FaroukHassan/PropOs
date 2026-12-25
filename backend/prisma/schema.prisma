@@ -119,6 +119,7 @@ model Unit {
   transactions  Transaction[]
   cheques       Cheque[]
   maintenance   MaintenanceRequest[]
+  documents     TenantDocument[]
   createdAt     DateTime     @default(now())
 
   @@unique([buildingId, number])
@@ -197,6 +198,7 @@ model Lease {
   transactions  Transaction[]
   cheques       Cheque[]
   contracts     Contract[]
+  documents     TenantDocument[]
   createdAt     DateTime    @default(now())
 }
 
@@ -245,13 +247,19 @@ model TenantDocument {
   data       Bytes
   number     String?      // ID / passport number
   expiresAt  DateTime?
+  leaseId    String?      // tenancy contracts: which tenancy it is for
+  lease      Lease?       @relation(fields: [leaseId], references: [id], onDelete: SetNull)
+  unitId     String?      // and the apartment, so it shows on the apartment page too
+  unit       Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
   uploadedBy String?
   createdAt  DateTime     @default(now())
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 enum DocumentKind {
+  TENANCY_CONTRACT // a signed tenancy / Ejari contract, uploaded as a file
   EMIRATES_ID
   PASSPORT
   VISA

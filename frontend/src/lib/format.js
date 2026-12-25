@@ -55,7 +55,7 @@ export const L = {
   contractStatus: { DRAFT: 'Awaiting signatures', SIGNED: 'Signed', VOID: 'Void' },
   invState: { DRAFT: 'Draft', UNPAID: 'Unpaid', PARTLY_PAID: 'Partly paid', PAID: 'Paid', OVERDUE: 'Overdue', VOID: 'Void' },
   party: { COMPANY: 'Company', TENANT: 'Tenant', GUEST: 'Guest', LANDLORD: 'Landlord / owner', SUPPLIER: 'Supplier', OTHER: 'Other' },
-  docKind: { EMIRATES_ID: 'Emirates ID', PASSPORT: 'Passport', VISA: 'Visa', OTHER: 'Other document' },
+  docKind: { TENANCY_CONTRACT: 'Tenancy contract', EMIRATES_ID: 'Emirates ID', PASSPORT: 'Passport', VISA: 'Visa', OTHER: 'Other document' },
   rentPeriod: { MONTHLY: 'Per month', YEARLY: 'Per year' },
   channel: { AIRBNB: 'Airbnb', BOOKING: 'Booking.com', DIRECT: 'Direct', OTHER: 'Other' },
   bookingStatus: { INQUIRY: 'Inquiry', CONFIRMED: 'Confirmed', CHECKED_IN: 'Checked in', CHECKED_OUT: 'Checked out', CANCELLED: 'Cancelled' },
