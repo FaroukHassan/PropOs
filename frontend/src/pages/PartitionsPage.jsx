@@ -11,6 +11,7 @@ import { spaceFields, leaseFields, transactionFields } from '../lib/forms';
 import { Spinner, ErrorBox, Empty, Drawer, FormModal, Badge, Tabs, Modal, useToast } from '../components/ui';
 import PhotoManager, { PhotoCount } from '../components/PhotoManager';
 import { photoUrl } from '../lib/photos';
+import TenantProfile from '../components/TenantProfile';
 
 // WhatsApp-ready list of what is free, like the one the team sends to brokers
 function availabilityText(buildings) {
@@ -44,6 +45,7 @@ export default function PartitionsPage() {
   const [photosOf, setPhotosOf] = useState(null); // { unit, space? }
   const [open, setOpen] = useState(null); // { space, unit }
   const [modal, setModal] = useState(null);
+  const [profile, setProfile] = useState(null); // tenantId whose profile is open
 
   const buildings = useMemo(() => (data?.buildings || []).map(b => ({
     ...b,
@@ -135,8 +137,10 @@ export default function PartitionsPage() {
 
       {open && (
         <SpaceDrawer {...open} canWrite={can.write} onClose={() => setOpen(null)}
-          onAction={kind => setModal({ kind, ...open })} />
+          onAction={kind => setModal({ kind, ...open })}
+          onProfile={id => { setOpen(null); setProfile(id); }} />
       )}
+      {profile && <TenantProfile tenantId={profile} onClose={() => setProfile(null)} onChanged={reload} />}
 
       {modal?.kind === 'text' && (
         <FormModal title={t("Available list")} fields={[{ name: 'text', label: t("Copy this text"), type: 'textarea', full: true }]} initial={{ text: modal.text }}
@@ -204,7 +208,7 @@ export default function PartitionsPage() {
 
 const num0 = n => money(Number(n || 0));
 
-function SpaceDrawer({ space, unit, building, onClose, onAction, canWrite }) {
+function SpaceDrawer({ space, unit, building, onClose, onAction, onProfile, canWrite }) {
   const lease = space.lease;
   return (
     <Drawer title={t("Flat {0} · {1}", [unit.number, roomName(space.code)])} subtitle={`${building.name} · ${L.spaceKind[space.kind]} · ${L.occupancy[unit.occupancy]}`} onClose={onClose}
@@ -224,7 +228,7 @@ function SpaceDrawer({ space, unit, building, onClose, onAction, canWrite }) {
       {lease ? (
         <>
           <dl className="kv">
-            <dt>{t("Name")}</dt><dd className="bold">{lease.tenant.name}</dd>
+            <dt>{t("Name")}</dt><dd className="bold"><button type="button" className="tenant-link bold" title={t("Open tenant profile")} onClick={() => onProfile(lease.tenantId || lease.tenant.id)}>{lease.tenant.name}</button></dd>
             {lease.tenant.phone && <><dt>{t("Phone")}</dt><dd><a href={`https://wa.me/${lease.tenant.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" dir="ltr">{lease.tenant.phone}</a></dd></>}
             <dt>{t("Since")}</dt><dd>{date(lease.startDate)}</dd>
             {lease.endDate && <><dt>{t("Until")}</dt><dd>{date(lease.endDate)}</dd></>}
